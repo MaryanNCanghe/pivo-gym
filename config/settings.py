@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -10,7 +11,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-m)ze+avz=7bk-a!2*u1b%uzlj*fv$gda3v8$34%frl4(z1-po2')
 
-DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+ON_VERCEL = bool(os.environ.get('VERCEL'))
+
+# Debug pages expose internals, so they are off by default when deployed
+DEBUG = os.environ.get('DEBUG', 'False' if ON_VERCEL else 'True') == 'True'
 
 ALLOWED_HOSTS = os.environ.get(
     'ALLOWED_HOSTS', 'pivo-gym.vercel.app,.vercel.app,localhost,127.0.0.1'
@@ -81,6 +85,11 @@ elif os.environ.get('DATABASE_URL'):
     DATABASES = {
         'default': dj_database_url.parse(os.environ['DATABASE_URL'], conn_max_age=600)
     }
+elif ON_VERCEL:
+    raise ImproperlyConfigured(
+        'No database configured: set PGHOST, PGUSER, PGPASSWORD and PGDATABASE '
+        '(or DATABASE_URL) in the Vercel project settings.'
+    )
 else:
     DATABASES = {
         'default': {
