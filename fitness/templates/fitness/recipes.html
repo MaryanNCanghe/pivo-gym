@@ -34,7 +34,8 @@
     <button class="filter-btn" data-filter="meal" data-value="post_training">Post-Training</button>
   </div>
 
-  <div class="recipe-grid mt-3" id="defaultGrid">
+  <div class="recipe-scroll-wrap mt-3">
+  <div class="recipe-grid" id="defaultGrid">
     {% for r in default_recipes %}
     <div class="recipe-card" data-goal="{{ r.goal }}" data-meal="{{ r.meal_type }}">
       {% cycle "https://images.pexels.com/photos/2173774/pexels-photo-2173774.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/5966437/pexels-photo-5966437.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/775032/pexels-photo-775032.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/2907454/pexels-photo-2907454.jpeg?auto=compress&cs=tinysrgb&w=480" as recipe_photo_default silent %}
@@ -83,6 +84,7 @@
     {% empty %}
       <p class="text-muted-pivo">No default recipes found.</p>
     {% endfor %}
+  </div>
   </div>
 </section>
 
@@ -138,7 +140,8 @@
   </form>
 
   {% if user_recipes %}
-    <div class="recipe-grid mt-3">
+    <div class="recipe-scroll-wrap mt-3">
+    <div class="recipe-grid">
       {% for r in user_recipes %}
       <div class="recipe-card" data-goal="{{ r.goal }}" data-meal="{{ r.meal_type }}">
         {% cycle "https://images.pexels.com/photos/2173774/pexels-photo-2173774.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/5966437/pexels-photo-5966437.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/775032/pexels-photo-775032.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/2907454/pexels-photo-2907454.jpeg?auto=compress&cs=tinysrgb&w=480" as recipe_photo_user silent %}
@@ -186,6 +189,7 @@
         </form>
       </div>
       {% endfor %}
+    </div>
     </div>
   {% else %}
     <p class="text-muted-pivo text-center" style="padding:2rem 0;">

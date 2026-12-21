@@ -52,16 +52,16 @@ class Command(BaseCommand):
             body_part = ex.get("category", "")
 
             objs.append(CustomExercise(
-                external_id=ex_id,
+                external_id=ex_id[:50],  # column limit; ids stay unique when cut
                 name=ex.get("name", ""),
                 body_part=body_part,
-                equipment=ex.get("equipment", ""),
+                equipment=ex.get("equipment") or "",
                 target=primary[0] if primary else "",
                 secondary_muscles=secondary,
                 instructions=ex.get("instructions", []),
                 image_url=image_url,
                 gif_url=image_url,
-                level=ex.get("level", ""),
+                level=ex.get("level") or "",
                 force=ex.get("force") or "",
                 mechanic=ex.get("mechanic") or "",
                 category=body_part,

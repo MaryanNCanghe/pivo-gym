@@ -288,6 +288,12 @@ function installPWA() {
 (function() {
   const csrftoken = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
 
+  function escapeHtml(text) {
+    const el = document.createElement('div');
+    el.textContent = text;
+    return el.innerHTML;
+  }
+
   async function fetchNotifCount() {
     try {
       const r = await fetch('/api/notifications/count/');
@@ -313,7 +319,7 @@ function installPWA() {
       }
       list.innerHTML = d.notifications.map(n => `
         <a href="/community/#post-${n.post_id}" style="display:block;padding:.6rem 1rem;text-decoration:none;border-bottom:1px solid var(--border);background:${n.is_read ? '#fff' : 'var(--ivory)'};">
-          <span style="font-weight:700;color:var(--pebble);font-size:.83rem;">${n.sender}</span>
+          <span style="font-weight:700;color:var(--pebble);font-size:.83rem;">${escapeHtml(n.sender)}</span>
           <span style="color:var(--muted);font-size:.83rem;"> replied to your post</span>
           <div style="font-size:.75rem;color:var(--muted);margin-top:.15rem;">${n.time_ago}</div>
         </a>

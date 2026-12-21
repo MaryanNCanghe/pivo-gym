@@ -62,11 +62,12 @@ function initSearchForm() {
 
 function renderExerciseCards(items) {
   const container = document.getElementById("exercise-results");
+  window._exResults = items;
   container.innerHTML = `
     <div class="exercise-grid">
-      ${items.map(item => `
+      ${items.map((item, i) => `
         <div class="exercise-card"
-          onclick='openExercise(${JSON.stringify(item).replace(/"/g, "&quot;")})'>
+          onclick="openExercise(window._exResults[${i}])">
           <div class="exercise-media">
             ${item.url
               ? `<img src="${item.url}" alt="${item.name}" loading="lazy">`

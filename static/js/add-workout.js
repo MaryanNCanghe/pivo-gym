@@ -32,7 +32,7 @@ function renderSearchResults(items) {
         <button class="ex-preview-btn" onclick='togglePreview(${i})' title="Preview">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg>
         </button>
-        <button class="ex-add-btn" onclick='addExercise(${JSON.stringify(ex).replace(/"/g, "&quot;")})'>Add</button>
+        <button class="ex-add-btn" onclick="addExercise(window._exResults[${i}])">Add</button>
       </div>
     </li>
     <li class="ex-preview-row hidden" id="preview-${i}">
@@ -142,6 +142,12 @@ function removeExercise(index) {
   renderSelectedExercises();
 }
 
+
+function renderMedia(url) {
+  return url
+    ? `<img src="${url}" alt="Exercise preview" style="max-width:100%;">`
+    : "<p>No preview available.</p>";
+}
 
 function openMedia(url) {
   document.getElementById("media-container").innerHTML = renderMedia(url);

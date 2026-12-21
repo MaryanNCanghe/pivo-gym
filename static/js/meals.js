@@ -144,7 +144,7 @@ mealsTable.prepend(tr);
     e.preventDefault();
     const fd = new FormData(form);
 
-    await fetch("/meals/log/", {
+    const res = await fetch("/meals/log/", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -152,13 +152,19 @@ mealsTable.prepend(tr);
       },
       body: JSON.stringify({
         name: fd.get("name"),
-        calories: Number(fd.get("calories")),
-        protein_g: Number(fd.get("protein")),
-        carbs_g: Number(fd.get("carbs")),
-        fat_g: Number(fd.get("fat")),
+        calories: fd.get("calories"),
+        protein_g: fd.get("protein"),
+        carbs_g: fd.get("carbs"),
+        fat_g: fd.get("fat"),
         logged_at: datePicker.value
       })
     });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error || "Could not save the meal.");
+      return;
+    }
 
     form.reset();
     loadDay(datePicker.value);
@@ -376,7 +382,7 @@ if (datePicker.value) {
       scanPreview.hidden = false;
       scanSpinner.hidden = false;
       scanResult.hidden = true;
-      scanBtn.disabled = true;
+      scanCameraBtn.disabled = true;
 
       try {
         const res = await fetch("/meals/scan/", {
@@ -396,7 +402,7 @@ if (datePicker.value) {
         scanResult.hidden = false;
       } finally {
         scanSpinner.hidden = true;
-        scanBtn.disabled = false;
+        scanCameraBtn.disabled = false;
       }
     };
     reader.readAsDataURL(file);

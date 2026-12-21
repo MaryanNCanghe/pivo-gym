@@ -27,6 +27,11 @@ async function jsonPost(url, body) {
   return resp.json();
 }
 
+function localISODate() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 const isChartReady = () =>
   typeof window !== "undefined" &&
   typeof window.Chart !== "undefined";
@@ -66,8 +71,7 @@ const isChartReady = () =>
   if (!gridEl) return;
 
   const key = 'pivo_visit_dates';
-  const today = new Date();
-  const iso = today.toISOString().slice(0,10);
+  const iso = localISODate();
   const arr = JSON.parse(localStorage.getItem(key) || '[]');
   if (!arr.includes(iso)) {
     arr.push(iso);
@@ -83,7 +87,7 @@ const isChartReady = () =>
   const addBtn   = $('#addWaterBtn');
   const resetBtn = $('#resetWaterBtn');
 
-  const key = `pivo_water_${new Date().toISOString().slice(0,10)}`;
+  const key = `pivo_water_${localISODate()}`;
   const get = () => parseInt(localStorage.getItem(key) || '0', 10);
   const set = (v) => { localStorage.setItem(key, String(v)); render(); };
 

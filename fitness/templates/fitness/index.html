@@ -7,6 +7,7 @@
 
   <link rel="stylesheet" href="{% static 'css/home.css' %}">
 
+  <link rel="preload" as="image" href="https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=1200">
   <link rel="preload" as="image" href="https://images.pexels.com/photos/1191403/pexels-photo-1191403.jpeg?auto=compress&cs=tinysrgb&w=1200">
   <link rel="preload" as="image" href="https://images.pexels.com/photos/7991952/pexels-photo-7991952.jpeg?auto=compress&cs=tinysrgb&w=1200">
 
@@ -18,7 +19,7 @@
 
 {% block body %}
 
-<section class="section hero-pivo text-center">
+<section class="section hero-pivo photo-banner text-center" style="--photo:url('https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=1200')">
   <h1 class="hero-title">Hi, {{ user.username }}</h1>
   <p class="hero-subtitle text-muted-pivo">Ready to move today?</p>
 

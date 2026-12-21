@@ -563,9 +563,9 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById('challengeDesc').value = '';
       document.getElementById('challengeEnd').value = '';
       document.getElementById('challengeForm').hidden = true;
-      const list = document.getElementById('challengeList');
-      list.innerHTML = '';
-      list.prepend(buildChallengeCard(data.challenge));
+      await loadChallenges();
+    } else {
+      alert(data.error || 'Could not create the challenge.');
     }
   };
 

@@ -38,6 +38,34 @@ from .models import (
     Notification, Challenge, ChallengeParticipant,
 )
 
+def _number(value, default=0, cast=float, maximum=1_000_000):
+    """Parse user input as a non-negative number; blank gives default, junk raises ValueError."""
+    if value is None or value == "":
+        return default
+    try:
+        number = float(str(value).replace(",", "."))
+    except (TypeError, ValueError):
+        raise ValueError("Please enter valid numbers.")
+    if not 0 <= number <= maximum:  # also rejects NaN and infinity
+        raise ValueError("Please enter valid numbers.")
+    return cast(number)
+
+
+def _int_param(request, name, default):
+    try:
+        return max(1, int(request.GET.get(name, default)))
+    except ValueError:
+        return default
+
+
+def _json_object(request):
+    """Return the request body as a dict; raises ValueError if it is anything else."""
+    data = json.loads(request.body.decode("utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Expected a JSON object")
+    return data
+
+
 def login_view(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         username = request.POST.get("username", "")
@@ -55,10 +83,13 @@ def logout_view(request: HttpRequest) -> HttpResponse:
 
 def register(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
-        username = request.POST.get("username", "")
+        username = request.POST.get("username", "").strip()
         email = request.POST.get("email", "")
         password = request.POST.get("password", "")
         confirmation = request.POST.get("confirmation", "")
+
+        if not username or not password:
+            return render(request, "fitness/register.html", {"message": "Username and password are required."})
 
         if password != confirmation:
             return render(request, "fitness/register.html", {"message": "Passwords must match."})
@@ -138,20 +169,32 @@ def recipes(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_POST
 def add_recipe(request: HttpRequest) -> HttpResponse:
+    from django.contrib import messages
     from .models import Recipe
+    name = request.POST.get("name", "").strip()
+    try:
+        if not name:
+            raise ValueError("Recipe name is required.")
+        nutrition = {
+            "calories": _number(request.POST.get("calories"), cast=round),
+            "protein_g": _number(request.POST.get("protein_g")),
+            "carbs_g": _number(request.POST.get("carbs_g")),
+            "fat_g": _number(request.POST.get("fat_g")),
+        }
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("recipes")
+
     Recipe.objects.create(
         user=request.user,
-        name=request.POST.get("name", "").strip(),
+        name=name,
         goal=request.POST.get("goal", ""),
         meal_type=request.POST.get("meal_type", "breakfast"),
         description=request.POST.get("description", "").strip(),
         ingredients=request.POST.get("ingredients", "").strip(),
         instructions=request.POST.get("instructions", "").strip(),
-        calories=int(request.POST.get("calories") or 0),
-        protein_g=float(request.POST.get("protein_g") or 0),
-        carbs_g=float(request.POST.get("carbs_g") or 0),
-        fat_g=float(request.POST.get("fat_g") or 0),
         image=request.FILES.get("image"),
+        **nutrition,
     )
     return redirect("recipes")
 
@@ -189,13 +232,23 @@ def log_recipe_as_meal(request: HttpRequest, pk: int) -> HttpResponse:
 
 @login_required
 def questions(request: HttpRequest) -> HttpResponse:
-    profile = request.user.profile
+    profile, _ = Profile.objects.get_or_create(user=request.user)
     if request.method == "POST":
-        profile.gender = request.POST.get("gender")
-        profile.age = request.POST.get("age")
-        profile.weight = request.POST.get("weight")
-        profile.height = request.POST.get("height")
-        profile.objective = request.POST.get("objective")
+        from django.contrib import messages
+        from django.core.exceptions import ValidationError
+        try:
+            profile.gender = request.POST.get("gender")
+            profile.age = _number(request.POST.get("age"), cast=int, maximum=120)
+            profile.weight = _number(request.POST.get("weight"), maximum=1000)
+            profile.height = _number(request.POST.get("height"), maximum=300)
+            profile.objective = request.POST.get("objective")
+            if not (profile.gender and profile.age and profile.weight and profile.height):
+                raise ValueError("Please fill in all fields.")
+            profile.full_clean(exclude=["user", "avatar"])
+        except (ValueError, ValidationError) as e:
+            text = " ".join(e.messages) if isinstance(e, ValidationError) else str(e)
+            messages.error(request, text)
+            return redirect("questions")
         profile.save()
         return redirect("profile")
     return render(request, "fitness/questions.html")
@@ -236,7 +289,12 @@ def steps(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def dashboard(request: HttpRequest) -> HttpResponse:
-    return render(request, "fitness/dashboard.html")
+    goal = get_daily_goal(request.user)
+    summary = DailySummary.objects.filter(user=request.user, date=timezone.localdate()).first()
+    return render(request, "fitness/dashboard.html", {
+        "steps_today": summary.steps if summary else 0,
+        "steps_goal": goal.steps or 10000,
+    })
 
 @login_required
 def ai(request: HttpRequest) -> HttpResponse:
@@ -324,7 +382,7 @@ def food_scan(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"error": "Missing GEMINI_API_KEY"}, status=500)
 
     try:
-        payload = json.loads(request.body.decode("utf-8"))
+        payload = _json_object(request)
     except Exception:
         return HttpResponseBadRequest("Invalid JSON")
 
@@ -344,7 +402,7 @@ def food_scan(request: HttpRequest) -> JsonResponse:
             '{"name": "...", "calories": 0, "protein": 0, "carbs": 0, "fat": 0}'
         )
         response = client.models.generate_content(
-            model="gemini-2.0-flash",
+            model="gemini-3.6-flash",
             contents=[
                 prompt,
                 genai_types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
@@ -372,15 +430,18 @@ def food_scan(request: HttpRequest) -> JsonResponse:
 @require_POST
 def meal_log(request: HttpRequest) -> JsonResponse:
     try:
-        payload = json.loads(request.body.decode("utf-8"))
+        payload = _json_object(request)
     except Exception:
         return HttpResponseBadRequest("Invalid JSON")
 
     name = payload.get("name", "Food")
-    kc = int(payload.get("calories", 0))
-    p = float(payload.get("protein_g", 0))
-    c = float(payload.get("carbs_g", 0))
-    f = float(payload.get("fat_g", 0))
+    try:
+        kc = _number(payload.get("calories"), cast=round)
+        p = _number(payload.get("protein_g"))
+        c = _number(payload.get("carbs_g"))
+        f = _number(payload.get("fat_g"))
+    except ValueError as e:
+        return JsonResponse({"error": str(e)}, status=400)
 
     dt = timezone.now()
     if payload.get("logged_at"):
@@ -402,7 +463,7 @@ def meal_log(request: HttpRequest) -> JsonResponse:
         logged_at=dt,
     )
 
-    summary = update_today_summary(request.user)
+    summary = update_today_summary(request.user, entry.date)
 
     return JsonResponse({
         "ok": True,
@@ -427,7 +488,7 @@ def meal_log(request: HttpRequest) -> JsonResponse:
 @require_POST
 def meal_goals(request: HttpRequest) -> JsonResponse:
     try:
-        payload = json.loads(request.body.decode("utf-8"))
+        payload = _json_object(request)
     except Exception:
         return HttpResponseBadRequest("Invalid JSON")
 
@@ -502,11 +563,14 @@ def meals_day(request):
 @require_POST
 def steps_add_manual(request):
     try:
-        payload = json.loads(request.body.decode("utf-8"))
+        payload = _json_object(request)
     except Exception:
         return HttpResponseBadRequest("Invalid JSON")
 
-    steps_val = max(0, int(payload.get("steps", 0)))
+    try:
+        steps_val = _number(payload.get("steps"), cast=int)
+    except ValueError as e:
+        return JsonResponse({"error": str(e)}, status=400)
     now = timezone.now()
 
     StepSample.objects.update_or_create(
@@ -556,14 +620,14 @@ def ai_suggest(request: HttpRequest) -> JsonResponse:
 @require_POST
 def clear_today_meals(request):
     try:
-        payload = json.loads(request.body.decode("utf-8"))
+        payload = _json_object(request)
         date = datetime.fromisoformat(payload["date"]).date()
     except Exception:
         date = localdate()
 
     MealEntry.objects.filter(user=request.user, date=date).delete()
 
-    summary = update_today_summary(request.user)
+    summary = update_today_summary(request.user, date)
 
     return JsonResponse({
         "status": "ok",
@@ -602,13 +666,14 @@ def exercise_list(request):
 
 @login_required
 def add_exercise(request):
-    return render(request, "fitness/add-exercise.html")
+    # Exercises are added from the workout builder
+    return redirect("add_workout")
 
 @require_POST
 @login_required
 def api_save_workout(request):
     try:
-        data = json.loads(request.body.decode("utf-8"))
+        data = _json_object(request)
     except Exception:
         return HttpResponseBadRequest("Invalid JSON")
 
@@ -627,8 +692,8 @@ def api_save_workout(request):
     for ex in exercises:
         wex = WorkoutExercise.objects.create(
             workout=workout,
-            api_id=ex.get("id"),
-            name=ex.get("name"),
+            api_id=ex.get("api_id") or ex.get("id") or "",
+            name=(ex.get("name") or "Exercise")[:120],
             category=ex.get("category", ""),
             target=ex.get("target", ""),
             equipment=ex.get("equipment", ""),
@@ -637,10 +702,10 @@ def api_save_workout(request):
         for s in ex.get("sets", []):
             ExerciseSet.objects.create(
                 exercise=wex,
-                reps=s.get("reps", 0),
-                minutes=s.get("minutes", 0),
-                weight_value=(s.get("weight") or {}).get("value", 0),
-                weight_unit=(s.get("weight") or {}).get("unit", "kg"),
+                reps=int(s.get("reps") or 0),
+                minutes=s.get("minutes") or 0,
+                weight_value=s.get("weight_value") or (s.get("weight") or {}).get("value") or 0,
+                weight_unit=s.get("weight_unit") or (s.get("weight") or {}).get("unit") or "kg",
             )
 
     return JsonResponse({
@@ -711,7 +776,7 @@ def api_log_session(request):
     today = timezone.localdate()
     duration_minutes = 0
     try:
-        payload = json.loads(request.body.decode('utf-8'))
+        payload = _json_object(request)
         duration_minutes = int(payload.get('duration_minutes', 0))
     except Exception:
         pass
@@ -778,7 +843,10 @@ def api_update_workout(request, id):
     except Workout.DoesNotExist:
         return HttpResponseBadRequest("Workout not found")
 
-    payload = json.loads(request.body.decode("utf-8"))
+    try:
+        payload = _json_object(request)
+    except ValueError:
+        return HttpResponseBadRequest("Invalid JSON")
     name = payload.get("name", "").strip()
     days = payload.get("days", [])
     exercises = payload.get("exercises", [])
@@ -795,8 +863,8 @@ def api_update_workout(request, id):
     for ex in exercises:
         wex = WorkoutExercise.objects.create(
             workout=w,
-            api_id=ex.get("api_id") or ex.get("id"),
-            name=ex.get("name"),
+            api_id=ex.get("api_id") or ex.get("id") or "",
+            name=(ex.get("name") or "Exercise")[:120],
             category=ex.get("category", ""),
             target=ex.get("target", ""),
             equipment=ex.get("equipment", ""),
@@ -805,8 +873,8 @@ def api_update_workout(request, id):
         for s in ex.get("sets", []):
             ExerciseSet.objects.create(
                 exercise=wex,
-                reps=s.get("reps", 0),
-                minutes=s.get("minutes", 0),
+                reps=int(s.get("reps") or 0),
+                minutes=s.get("minutes") or 0,
                 weight_value=s.get("weight_value") or (s.get("weight") or {}).get("value", 0),
                 weight_unit=s.get("weight_unit") or (s.get("weight") or {}).get("unit", "kg"),
             )
@@ -822,7 +890,7 @@ def search_exercises(request):
     q = request.GET.get("q", "").strip()
     body_part = request.GET.get("bodyPart", "").strip().lower()
     equipment = request.GET.get("equipment", "").strip().lower()
-    limit = min(int(request.GET.get("limit", "20")), 100)
+    limit = min(_int_param(request, "limit", 20), 100)
 
     if not CustomExercise.objects.exists():
         return JsonResponse({"items": [], "count": 0, "seeded": False})
@@ -1005,7 +1073,7 @@ def api_posts(request):
         post = Post.objects.create(user=request.user, content=content, image=image)
         return JsonResponse({'ok': True, 'post': _serialize_post(post, request.user)})
 
-    page = max(1, int(request.GET.get('page', 1)))
+    page = _int_param(request, 'page', 1)
     limit = 10
     offset = (page - 1) * limit
     qs = Post.objects.select_related('user', 'user__profile').prefetch_related('likes', 'comments')
@@ -1052,7 +1120,7 @@ def api_post_comments(request, pk):
 
     if request.method == 'POST':
         try:
-            payload = json.loads(request.body.decode('utf-8'))
+            payload = _json_object(request)
         except Exception:
             return HttpResponseBadRequest('Invalid JSON')
         content = payload.get('content', '').strip()
@@ -1136,14 +1204,20 @@ def _serialize_challenge(challenge, current_user):
 def api_challenges(request):
     if request.method == 'POST':
         try:
-            data = json.loads(request.body.decode('utf-8'))
+            data = _json_object(request)
         except Exception:
             return HttpResponseBadRequest('Invalid JSON')
-        from datetime import date, timedelta
-        end_date = data.get('end_date') or str(date.today() + timedelta(days=7))
+        title = (data.get('title') or '').strip()
+        if not title or len(title) > 120:
+            return JsonResponse({'error': 'Title is required (120 characters at most).'}, status=400)
+        try:
+            end_date = datetime.strptime(data['end_date'], '%Y-%m-%d').date() if data.get('end_date') \
+                else timezone.localdate() + timedelta(days=7)
+        except (TypeError, ValueError):
+            return JsonResponse({'error': 'Invalid end date.'}, status=400)
         challenge = Challenge.objects.create(
             creator=request.user,
-            title=(data.get('title') or '').strip(),
+            title=title,
             description=(data.get('description') or '').strip(),
             end_date=end_date,
         )

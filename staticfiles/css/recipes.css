@@ -50,6 +50,44 @@
     max-width: 300px;
     scroll-snap-align: start;
   }
+
+  /* Hint that the recipe cards scroll horizontally */
+  .recipe-scroll-wrap {
+    position: relative;
+  }
+
+  .recipe-scroll-wrap::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: .5rem;
+    width: 44px;
+    background: linear-gradient(to right, transparent, #fff 75%);
+    pointer-events: none;
+  }
+
+  .recipe-scroll-wrap::before {
+    content: "›";
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--olive);
+    color: #fff;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: var(--shadow-soft);
+    pointer-events: none;
+    z-index: 2;
+  }
 }
 
 /* ── Recipe card ──────────────────────────────────────────────────────────── */
@@ -76,12 +114,10 @@
 }
 
 .recipe-placeholder-img {
-  align-items: center;
   aspect-ratio: 16 / 9;
-  background: color-mix(in srgb, var(--olive) 10%, transparent);
-  display: flex;
-  font-size: 2.2rem;
-  justify-content: center;
+  background-image: var(--photo, none);
+  background-size: cover;
+  background-position: center;
   width: 100%;
 }
 

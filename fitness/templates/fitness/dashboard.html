@@ -29,7 +29,7 @@
   <div class="card stat-card">
     <h4>Steps</h4>
 
-    <div id="steps-count" data-steps="0" data-goal="10000">
+    <div id="steps-count" data-steps="{{ steps_today|default:0 }}" data-goal="{{ steps_goal|default:10000 }}">
       0
     </div>
 

@@ -77,7 +77,7 @@
       {% for p in photos %}
         <div class="progress-card">
           <img src="{{ p.photo.url }}" alt="Progress photo"
-               onclick="openPhotoLightbox('{{ p.photo.url }}','{{ p.uploaded_at|date:"M j, Y" }}','{{ p.note|default:"" }}')"
+               onclick="openPhotoLightbox('{{ p.photo.url }}','{{ p.uploaded_at|date:"M j, Y" }}','{{ p.note|default:""|escapejs }}')"
                style="cursor:zoom-in;">
           <div class="progress-card-info">
             <span class="date">{{ p.uploaded_at|date:"M j, Y" }}</span>
@@ -95,7 +95,7 @@
   {% endif %}
 
 <!-- Photo lightbox -->
-<div id="photoLightbox" onclick="this.hidden=true"
+<div id="photoLightbox" onclick="this.style.display='none'"
      style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;
             align-items:center;justify-content:center;flex-direction:column;gap:.75rem;padding:1rem;">
   <img id="lightboxImg" src="" alt="" style="max-width:100%;max-height:80vh;border-radius:12px;object-fit:contain;">

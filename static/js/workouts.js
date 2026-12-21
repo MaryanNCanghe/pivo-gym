@@ -27,8 +27,6 @@
   const API = {
     logSession: "/api/workouts/log-session/",
     summary: "/api/workouts/weekly-summary/",
-    searchExercises: "/api/exercises/search/",
-    featuredExercises: "/api/exercises/featured/",
   };
 
   function getSavedWeeklyGoal() {
@@ -242,10 +240,5 @@ function initGoalToggle() {
     initGoalToggle();
     initTimerUI();
     await refreshSummaryAndChart();
-
-    if (document.getElementById("exercise-results")) {
-      initExerciseSearch();
-      loadFeaturedExercises();
-    }
   });
 })();
