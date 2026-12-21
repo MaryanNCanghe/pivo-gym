@@ -1,0 +1,107 @@
+{% extends "layout.html" %}
+{% load static %}
+
+{% block title %}Period | PIVO{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{% static 'css/period.css' %}">
+<script src="{% static 'js/period.js' %}" defer></script>
+{% endblock %}
+
+{% block body %}
+
+<section class="section cycle-status" id="cycleStatus" data-phase="none">
+  <div class="cycle-ring">
+    <span id="statusLabel" class="cycle-label">Period</span>
+    <strong id="statusMain" aria-live="polite">Loading…</strong>
+    <span id="statusSub" class="cycle-sub"></span>
+  </div>
+  <p id="statusHint" class="text-muted-pivo"></p>
+  <button id="quickLogBtn" class="btn-primary-min" type="button" hidden></button>
+</section>
+
+<section class="section">
+  <div class="cycle-cal-head">
+    <button id="prevMonth" class="cycle-nav" type="button" aria-label="Previous month">‹</button>
+    <h3 id="monthTitle" class="card-title"></h3>
+    <button id="nextMonth" class="cycle-nav" type="button" aria-label="Next month">›</button>
+  </div>
+  <div id="cycleGrid" class="cycle-grid"></div>
+
+  <div class="cycle-legend">
+    <span><i class="lg period"></i>Period</span>
+    <span><i class="lg predicted"></i>Predicted period</span>
+    <span><i class="lg fertile"></i>Fertile window</span>
+    <span><i class="lg ovulation"></i>Ovulation</span>
+    <span><i class="lg logged"></i>Notes logged</span>
+  </div>
+
+  <div class="cycle-actions">
+    <button id="editBtn" class="btn-primary-min" type="button">Edit period dates</button>
+    <button id="saveEditBtn" class="btn-primary-min" type="button" hidden>Save</button>
+    <button id="cancelEditBtn" class="btn-outline-min" type="button" hidden>Cancel</button>
+    <button id="todayBtn" class="btn-outline-min" type="button">Today</button>
+  </div>
+  <p id="calHint" class="text-muted-pivo cycle-hint">Tap a day to log flow, symptoms and mood.</p>
+</section>
+
+<section class="section" id="dayPanel" hidden>
+  <h3 class="card-title" id="dayTitle" tabindex="-1"></h3>
+  <p id="dayInfo" class="text-muted-pivo"></p>
+  <form id="dayForm">
+    <label class="cycle-toggle"><input type="checkbox" id="dayPeriod"> I had my period this day</label>
+
+    <fieldset id="flowField">
+      <legend>Flow</legend>
+      {% for f in flows %}<label class="cycle-chip"><input type="radio" name="flow" value="{{ f }}"><span>{{ f|capfirst }}</span></label>{% endfor %}
+    </fieldset>
+    <fieldset>
+      <legend>Symptoms</legend>
+      {% for s in symptoms %}<label class="cycle-chip"><input type="checkbox" name="symptoms" value="{{ s }}"><span>{{ s|capfirst }}</span></label>{% endfor %}
+    </fieldset>
+    <fieldset>
+      <legend>Mood</legend>
+      {% for m in moods %}<label class="cycle-chip"><input type="checkbox" name="moods" value="{{ m }}"><span>{{ m|capfirst }}</span></label>{% endfor %}
+    </fieldset>
+    <label class="form-label" for="dayNote">Notes</label>
+    <textarea id="dayNote" class="form-control" rows="2" maxlength="500"></textarea>
+    <div class="cycle-actions">
+      <button class="btn-primary-min" type="submit">Save day</button>
+      <button class="btn-outline-min" type="button" id="closeDay">Close</button>
+    </div>
+  </form>
+</section>
+
+<section class="section">
+  <h3 class="card-title">Next periods</h3>
+  <ul id="upcomingList" class="cycle-list"></ul>
+  <p class="text-muted-pivo cycle-hint">
+    Predictions are estimates from the dates you log. Don't use them as birth control.
+    See a doctor if your cycle changes suddenly or worries you.
+  </p>
+</section>
+
+<section class="section">
+  <h3 class="card-title">My cycles</h3>
+  <div class="cycle-stats">
+    <div><strong id="avgCycle">–</strong><span>Cycle length</span></div>
+    <div><strong id="avgPeriod">–</strong><span>Period length</span></div>
+    <div><strong id="cycleRange">–</strong><span>Variation</span></div>
+  </div>
+  <p id="statsNote" class="text-muted-pivo cycle-hint"></p>
+  <ul id="historyList" class="cycle-list"></ul>
+
+  <details class="cycle-settings">
+    <summary>Starting values</summary>
+    <p class="text-muted-pivo cycle-hint">Used only until you've logged enough periods to calculate your own averages.</p>
+    <form id="settingsForm" class="cycle-settings-form">
+      <label>Cycle (days) <input class="form-control" type="number" id="setCycle" min="15" max="90" required></label>
+      <label>Period (days) <input class="form-control" type="number" id="setPeriod" min="1" max="14" required></label>
+      <button class="btn-outline-min" type="submit">Save</button>
+    </form>
+  </details>
+</section>
+
+<div id="cycleToast" class="cycle-toast" role="status" hidden></div>
+
+{% endblock %}

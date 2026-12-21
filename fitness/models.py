@@ -300,3 +300,29 @@ class StoredFile(models.Model):
 
     def __str__(self):
         return self.name
+
+
+
+class CycleSettings(models.Model):
+    """Starting values used until there are enough logged cycles to average."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='cycle_settings')
+    cycle_length = models.PositiveSmallIntegerField(default=28)
+    period_length = models.PositiveSmallIntegerField(default=5)
+
+
+class CycleDay(models.Model):
+    """What a user logged for one day of their cycle."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='cycle_days')
+    date = models.DateField()
+    is_period = models.BooleanField(default=False)
+    flow = models.CharField(max_length=10, blank=True)
+    symptoms = models.JSONField(default=list, blank=True)
+    moods = models.JSONField(default=list, blank=True)
+    note = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ['date']
+        unique_together = ('user', 'date')
+
+    def __str__(self):
+        return f"CycleDay({self.user_id}, {self.date})"

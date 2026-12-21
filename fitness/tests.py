@@ -3,11 +3,12 @@ from datetime import date, timedelta
 
 from django.contrib.auth.models import User
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
+from .cycle import analyse, usable_lengths
 from .models import (
-    Challenge, CustomExercise, DailySummary, MealEntry, Profile, Recipe, Workout,
+    Challenge, CustomExercise, CycleDay, DailySummary, MealEntry, Profile, Recipe, Workout,
 )
 
 
@@ -131,3 +132,87 @@ class CommunityTests(PivoTestCase):
 
     def test_bad_page_number(self):
         self.assertEqual(self.client.get("/api/posts/?page=x").status_code, 200)
+
+
+def days(start, count):
+    return [start + timedelta(days=i) for i in range(count)]
+
+
+class CycleMathTests(SimpleTestCase):
+    today = date(2026, 6, 15)
+
+    def test_average_and_predictions(self):
+        # Cycles of 30 and 28 days, last period on 1 June
+        logged = days(date(2026, 4, 4), 5) + days(date(2026, 5, 4), 5) + days(date(2026, 6, 1), 5)
+        r = analyse(logged, self.today)
+        self.assertEqual((r["stats"]["cycle_length"], r["stats"]["period_length"]), (29, 5))
+        first = r["upcoming"][0]
+        self.assertEqual((first["start"], first["end"]), (date(2026, 6, 30), date(2026, 7, 4)))
+        self.assertEqual(first["ovulation"], date(2026, 6, 16))
+        self.assertEqual((first["fertile_start"], first["fertile_end"]), (date(2026, 6, 11), date(2026, 6, 17)))
+        self.assertEqual(r["status"]["phase"], "fertile")
+        self.assertEqual(r["upcoming"][1]["start"], date(2026, 7, 29))
+
+    def test_single_period_uses_defaults(self):
+        r = analyse(days(date(2026, 6, 1), 4), self.today, default_cycle=32)
+        self.assertEqual(r["upcoming"][0]["start"], date(2026, 7, 3))
+        self.assertEqual(r["stats"]["period_length"], 4)
+
+    def test_missing_day_does_not_split_period(self):
+        r = analyse([date(2026, 6, 1), date(2026, 6, 3), date(2026, 6, 4)], self.today)
+        self.assertEqual(len(r["history"]), 1)
+
+    def test_late_keeps_forecast_in_future(self):
+        r = analyse(days(date(2026, 5, 15), 5), self.today)
+        self.assertEqual((r["status"]["phase"], r["status"]["late_by"]), ("late", 3))
+        self.assertEqual(r["upcoming"][0]["start"], self.today)
+
+    def test_ongoing_period(self):
+        r = analyse([date(2026, 6, 14)], self.today)
+        self.assertEqual((r["status"]["phase"], r["status"]["period_day"]), ("period", 2))
+        self.assertEqual(r["stats"]["period_length"], 5)
+
+    def test_skipped_log_is_ignored_and_irregular_flagged(self):
+        self.assertEqual(usable_lengths([28, 29, 57, 28]), [28, 29, 28])
+        logged = [date(2026, 3, 1), date(2026, 3, 26), date(2026, 4, 30), date(2026, 6, 1)]
+        self.assertTrue(analyse(logged, self.today)["stats"]["irregular"])
+
+    def test_no_data_and_old_data(self):
+        self.assertEqual(analyse([], self.today)["status"]["phase"], "none")
+        r = analyse([date(2025, 1, 1)], self.today)
+        self.assertEqual((r["status"]["phase"], r["upcoming"]), ("stale", []))
+
+
+class CycleApiTests(PivoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.today = timezone.now().date()
+
+    def test_log_edit_and_remove(self):
+        dates = [d.isoformat() for d in days(self.today - timedelta(days=10), 5)]
+        r = self.post_json("/api/cycle/periods/", {"add": dates})
+        self.assertEqual(r.json()["upcoming"][0]["start"], (self.today + timedelta(days=18)).isoformat())
+        self.post_json("/api/cycle/day/", {"date": dates[0], "period": True, "flow": "heavy", "symptoms": ["cramps", "x"], "note": "hi"})
+        r = self.post_json("/api/cycle/periods/", {"remove": dates}).json()
+        # The note and symptoms survive, empty days are gone
+        self.assertEqual(r["days"], {dates[0]: {"period": False, "flow": "", "symptoms": ["cramps"], "moods": [], "note": "hi"}})
+
+    def test_rejects_bad_input(self):
+        future = (self.today + timedelta(days=3)).isoformat()
+        for url, body in [("periods", {"add": [future]}), ("periods", {"add": ["x"]}), ("periods", {"add": "x"}),
+                          ("day", {}), ("day", {"date": self.today.isoformat(), "flow": "huge"}),
+                          ("settings", {"cycle_length": 5, "period_length": 5}), ("settings", {}), ("periods", "[]")]:
+            with self.subTest(url=url, body=body):
+                self.assertEqual(self.post_json(f"/api/cycle/{url}/", body).status_code, 400)
+        self.assertFalse(CycleDay.objects.exists())
+
+    def test_data_is_private(self):
+        self.post_json("/api/cycle/periods/", {"add": [self.today.isoformat()]})
+        self.client.force_login(User.objects.create_user("other", password="x"))
+        self.assertEqual(self.client.get("/api/cycle/").json()["days"], {})
+        self.client.logout()
+        self.assertEqual(self.client.get("/api/cycle/").status_code, 302)
+
+    def test_pages(self):
+        self.assertEqual(self.client.get("/period/").status_code, 200)
+        self.assertContains(self.client.get("/"), "Log your last period")

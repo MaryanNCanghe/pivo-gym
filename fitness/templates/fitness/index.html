@@ -93,6 +93,14 @@
   </div>
 </section>
 
+<section class="section mt-4 d-flex justify-content-between align-items-center gap-3">
+  <div>
+    <h3 class="card-title m-0">Cycle</h3>
+    <p class="text-muted-pivo m-0">{{ cycle_summary }}</p>
+  </div>
+  <a href="{% url 'period' %}" class="btn btn-primary-min">Open</a>
+</section>
+
 <section class="section mt-4">
   <div id="pivoCarousel" class="carousel slide" data-bs-ride="carousel" data-bs-interval="2500">
     <div class="carousel-inner rounded-4 overflow-hidden">

@@ -31,6 +31,8 @@ except ImportError:
     google_genai = None
     genai_types = None
 
+from .cycle import summary_text
+from .cycle_views import cycle_data
 from .utils import get_daily_goal, profile_complete
 from .models import (
     MealEntry, DailyGoal, DailySummary, StepSample, update_today_summary,
@@ -263,7 +265,9 @@ def index(request: HttpRequest) -> HttpResponse:
     goal = get_daily_goal(request.user)
     summary = DailySummary.objects.filter(user=request.user, date=today).first()
 
+    cycle = cycle_data(request.user, today)
     return render(request, "fitness/index.html", {
+        "cycle_summary": summary_text(cycle["status"]),
         "steps_today": summary.steps if summary else 0,
         "steps_goal": goal.steps or 10000,
     })
@@ -971,6 +975,9 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Never keep cycle data in the browser cache
+  const path = new URL(e.request.url).pathname;
+  if (path.startsWith('/period/') || path.startsWith('/api/cycle/')) return;
   e.respondWith(
     fetch(e.request)
       .then(resp => {

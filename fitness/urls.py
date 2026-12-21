@@ -1,6 +1,6 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
-from . import views
+from . import cycle_views, views
 
 urlpatterns = [
     path("", views.index, name="index"),
@@ -75,6 +75,12 @@ urlpatterns = [
 
 path("meals/day/", views.meals_day),
 path("api/dashboard/month/", views.api_dashboard_month),
+
+    path("period/", cycle_views.period, name="period"),
+    path("api/cycle/", cycle_views.api_cycle, name="api_cycle"),
+    path("api/cycle/periods/", cycle_views.api_cycle_periods, name="api_cycle_periods"),
+    path("api/cycle/day/", cycle_views.api_cycle_day, name="api_cycle_day"),
+    path("api/cycle/settings/", cycle_views.api_cycle_settings, name="api_cycle_settings"),
 
     path("community/", views.community, name="community"),
     path("api/posts/", views.api_posts, name="api_posts"),
