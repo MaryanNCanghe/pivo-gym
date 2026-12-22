@@ -54,35 +54,37 @@ main > .section:has(> .cycle-page) { background: none; border: 0; box-shadow: no
   width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
   background: #fff; color: var(--olive); font-size: 1.4rem; line-height: 1;
 }
-.cycle-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 520px; margin: 0 auto; }
-.cycle-weekday { text-align: center; font-size: .85rem; font-weight: 600; color: var(--muted); }
+/* Soft tiles, matching the home page calendar */
+.cycle-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cycle-weekday { text-align: center; text-transform: uppercase; font-size: .75rem; font-weight: 600; color: var(--muted); padding-bottom: 4px; }
 .cycle-day {
-  position: relative; aspect-ratio: 1; min-width: 0; padding: 0;
-  border: 2px solid transparent; border-radius: 50%; background: transparent;
-  color: var(--ink); font-size: 1.05rem; font-weight: 600;
+  position: relative; min-width: 0; min-height: 48px; padding: 4px 7px;
+  display: flex; align-items: flex-start; justify-content: flex-start;
+  border: 1px solid var(--border); border-radius: 10px; background: #fff;
+  box-shadow: 0 4px 12px rgba(201, 58, 120, .06);
+  color: var(--muted); font-size: .85rem; font-weight: 600; line-height: 1.4;
 }
-.cycle-day.fertile { background: #efe4f7; }
-.cycle-day.ovulation { background: #efe4f7; border-color: #7b3fa0; }
-.cycle-day.predicted { background: #fff; border: 2px dashed var(--olive); color: #b3126a; }
-.cycle-day.period { background: var(--period); border-color: var(--period); color: #fff; }
-.cycle-day.today { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--pebble); }
-.cycle-day.selected { outline: 3px solid var(--pebble); outline-offset: 3px; }
+.cycle-day.fertile { background: #f8f2fc; border-color: #e6d6f1; color: #76508f; }
+.cycle-day.ovulation { background: #eddff7; border-color: #b88fd2; color: #633a80; }
+.cycle-day.predicted { background: #fffafc; border: 1px dashed #dd7fa8; color: #a83a6c; }
+.cycle-day.period { background: #fbd5e4; border-color: #ee9dbf; color: #8a2453; }
+.cycle-day.today { border: 2px solid var(--olive); padding: 3px 6px; font-weight: 700; }
+.cycle-day.selected { outline: 2px solid var(--pebble); outline-offset: 1px; }
 .cycle-day:disabled { opacity: .55; }
 .cycle-day.logged::after {
-  content: ""; position: absolute; left: 50%; bottom: 12%;
-  width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: currentColor;
+  content: ""; position: absolute; right: 6px; bottom: 6px;
+  width: 5px; height: 5px; border-radius: 50%; background: currentColor;
 }
-.cycle-grid.editing .cycle-day:not(:disabled):not(.period) { border: 2px solid var(--border); }
 .cycle-day:focus-visible, .cycle-nav:focus-visible { outline: 3px solid var(--pebble); outline-offset: 2px; }
 
 .cycle-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem 1rem; margin-top: 1.25rem; font-size: .9rem; color: var(--muted); }
 .cycle-legend span { display: inline-flex; align-items: center; gap: .35rem; }
-.lg { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
-.lg.period { background: var(--period); }
-.lg.predicted { border: 2px dashed var(--olive); }
-.lg.fertile { background: #e3d1f1; }
-.lg.ovulation { background: #efe4f7; border: 2px solid #7b3fa0; }
-.lg.logged { width: 6px; height: 6px; background: var(--ink); }
+.lg { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.lg.period { background: #fbd5e4; border: 1px solid #ee9dbf; }
+.lg.predicted { background: #fffafc; border: 1px dashed #dd7fa8; }
+.lg.fertile { background: #f8f2fc; border: 1px solid #e6d6f1; }
+.lg.ovulation { background: #eddff7; border: 1px solid #b88fd2; }
+.lg.logged { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
 
 .cycle-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: 1rem; }
 .cycle-actions button { padding: .6rem 1.3rem; }
@@ -121,7 +123,12 @@ main > .section:has(> .cycle-page) { background: none; border: 0; box-shadow: no
 }
 @media (max-width: 600px) {
   .cycle-grid { gap: 4px; }
-  .cycle-day.logged::after { bottom: 2px; width: 4px; height: 4px; }
+  .cycle-day { min-height: 40px; padding: 3px 5px; border-radius: 8px; font-size: .78rem; }
+  .cycle-day.today { padding: 2px 4px; }
+  .cycle-day.logged::after { right: 4px; bottom: 4px; width: 4px; height: 4px; }
+  .cycle-ring { width: 176px; height: 176px; border-width: 9px; margin: 0 auto 1rem; padding: .5rem; }
+  .cycle-ring strong { font-size: 1.5rem; text-align: center; }
+  .cycle-label, .cycle-sub { font-size: .88rem; }
   .cycle-page .cycle-cal-head .card-title { font-size: 1.35rem; }
   #cycleStatus, #cycleStatus ~ .section { padding: 1.25rem; }
 }
