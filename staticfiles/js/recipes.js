@@ -47,9 +47,12 @@
       var hidden = addForm.hasAttribute("hidden");
       if (hidden) {
         addForm.removeAttribute("hidden");
+        toggleBtn.setAttribute("aria-expanded", "true");
+        addForm.elements.name.focus();
         toggleBtn.textContent = "✕ Cancel";
       } else {
         addForm.setAttribute("hidden", "");
+        toggleBtn.setAttribute("aria-expanded", "false");
         toggleBtn.textContent = "＋ Add Recipe";
       }
     });
@@ -58,7 +61,10 @@
   if (cancelBtn && addForm) {
     cancelBtn.addEventListener("click", function () {
       addForm.setAttribute("hidden", "");
-      if (toggleBtn) toggleBtn.textContent = "＋ Add Recipe";
+      if (toggleBtn) {
+        toggleBtn.textContent = "＋ Add Recipe";
+        toggleBtn.setAttribute("aria-expanded", "false");
+      }
     });
   }
 

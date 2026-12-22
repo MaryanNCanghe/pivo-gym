@@ -31,21 +31,21 @@
 <!-- Video grid -->
 <div class="vid-grid" id="vidGrid"></div>
 
-<!-- Player modal -->
-<div id="vidModal" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9000;
-     display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:1rem;">
-  <div style="background:#fff;border-radius:16px;width:100%;max-width:560px;margin:auto;overflow:hidden;">
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:.65rem 1rem;">
-      <span id="vidModalTitle" style="font-weight:700;font-size:.95rem;color:var(--pebble);"></span>
-      <button onclick="closeVidModal()" style="background:none;border:none;font-size:1.4rem;cursor:pointer;color:#888;">&times;</button>
+<!-- Player: videos play here, inside the app -->
+<div id="vidModal" class="vid-modal" role="dialog" aria-modal="true" aria-labelledby="vidModalTitle" hidden>
+  <div class="vid-player">
+    <div class="vid-player-head">
+      <h2 id="vidModalTitle"></h2>
+      <button type="button" id="vidClose" class="vid-close" aria-label="Close video">&times;</button>
     </div>
-    <div style="position:relative;padding-bottom:56.25%;height:0;">
-      <iframe id="vidIframe" src="" frameborder="0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowfullscreen
-              style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;"></iframe>
+    <div class="vid-frame" id="vidFrame"></div>
+    <div class="vid-player-foot">
+      <p id="vidModalMeta"></p>
+      <div class="vid-player-nav">
+        <button type="button" id="vidPrev" class="btn-outline-min">‹ Previous</button>
+        <button type="button" id="vidNext" class="btn-primary-min">Next ›</button>
+      </div>
     </div>
-    <div id="vidModalMeta" style="padding:.75rem 1rem 1rem;font-size:.82rem;color:var(--muted);"></div>
   </div>
 </div>
 
@@ -106,45 +106,80 @@ const VIDEOS = [
 
 const levelColor = { Beginner:"#4caf50", Intermediate:"#ff9800", "All levels":"#9c27b0" };
 
+let shown = VIDEOS;   // videos in the selected category
+let current = -1;
+let opener = null;
+
+const byId = id => document.getElementById(id);
+
 function renderVideos(cat) {
-  const grid = document.getElementById("vidGrid");
-  const list = cat === "all" ? VIDEOS : VIDEOS.filter(v => v.cat === cat);
-  grid.innerHTML = list.map(v => `
-    <div class="vid-card" onclick="openVideo('${v.id}','${v.title.replace(/'/g,"\\'")}','${v.sub.replace(/'/g,"\\'")}','${v.duration}','${v.level}')">
-      <div class="vid-thumb">
-        <img src="https://img.youtube.com/vi/${v.id}/mqdefault.jpg" alt="${v.title}" loading="lazy">
-        <div class="vid-play-btn">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="white"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        </div>
+  shown = cat === "all" ? VIDEOS : VIDEOS.filter(v => v.cat === cat);
+  byId("vidGrid").innerHTML = shown.map((v, i) => `
+    <button type="button" class="vid-card" data-index="${i}">
+      <span class="vid-thumb">
+        <img src="https://img.youtube.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy">
+        <span class="vid-play-btn">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="white" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        </span>
         <span class="vid-duration">${v.duration}</span>
-      </div>
-      <div class="vid-info">
-        <div class="vid-title">${v.title}</div>
-        <div class="vid-sub">${v.sub}</div>
+      </span>
+      <span class="vid-info">
+        <span class="vid-title">${v.title}</span>
+        <span class="vid-sub">${v.sub}</span>
         <span class="vid-level" style="background:${levelColor[v.level] || '#888'};">${v.level}</span>
-      </div>
-    </div>
+      </span>
+    </button>
   `).join("");
 }
 
-function openVideo(id, title, sub, duration, level) {
-  document.getElementById("vidModalTitle").textContent = title;
-  document.getElementById("vidIframe").src = `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1&autoplay=1`;
-  document.getElementById("vidModalMeta").textContent = `${duration}  ·  ${level}  ·  ${sub}`;
-  const modal = document.getElementById("vidModal");
-  modal.style.display = "flex";
-  modal.hidden = false;
+function playVideo(index) {
+  current = (index + shown.length) % shown.length;
+  const v = shown[current];
+  byId("vidModalTitle").textContent = v.title;
+  byId("vidModalMeta").textContent = `${v.duration} · ${v.level} · ${v.sub}`;
+
+  // A fresh iframe each time keeps YouTube out of the browser's back history.
+  // YouTube refuses to play (Error 153) unless it is told which site embeds it.
+  const frame = document.createElement("iframe");
+  frame.referrerPolicy = "strict-origin-when-cross-origin";
+  frame.allow = "autoplay; encrypted-media; fullscreen; gyroscope; picture-in-picture";
+  frame.allowFullscreen = true;
+  frame.title = v.title;
+  frame.src = `https://www.youtube-nocookie.com/embed/${v.id}?rel=0&playsinline=1&autoplay=1`;
+  byId("vidFrame").replaceChildren(frame);
 }
 
-function closeVidModal() {
-  document.getElementById("vidIframe").src = "";
-  const modal = document.getElementById("vidModal");
-  modal.style.display = "none";
-  modal.hidden = true;
+function openPlayer(index) {
+  opener = document.activeElement;
+  playVideo(index);
+  byId("vidModal").hidden = false;
+  document.body.style.overflow = "hidden";
+  history.pushState({ player: true }, "");   // the phone's back button closes the player
+  byId("vidClose").focus();
 }
 
-document.getElementById("vidModal").addEventListener("click", function(e) {
-  if (e.target === this) closeVidModal();
+function hidePlayer() {
+  if (byId("vidModal").hidden) return;
+  byId("vidFrame").replaceChildren();
+  byId("vidModal").hidden = true;
+  document.body.style.overflow = "";
+  opener?.focus();
+}
+
+const closePlayer = () => history.back();
+
+window.addEventListener("popstate", hidePlayer);
+byId("vidClose").addEventListener("click", closePlayer);
+byId("vidPrev").addEventListener("click", () => playVideo(current - 1));
+byId("vidNext").addEventListener("click", () => playVideo(current + 1));
+byId("vidModal").addEventListener("click", e => { if (e.target === e.currentTarget) closePlayer(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !byId("vidModal").hidden) closePlayer();
+});
+
+byId("vidGrid").addEventListener("click", e => {
+  const card = e.target.closest(".vid-card");
+  if (card) openPlayer(Number(card.dataset.index));
 });
 
 document.getElementById("vidFilters").addEventListener("click", e => {

@@ -202,6 +202,8 @@
       "Outside the estimated fertile window.",
     ];
     $id("cycleStatus").dataset.phase = s.phase;
+    const done = s.phase === "late" ? 1 : Math.min(1, (s.phase === "stale" ? 0 : s.cycle_day || 0) / data.stats.cycle_length);
+    $id("cycleStatus").style.setProperty("--progress", `${Math.round(done * 360)}deg`);
     $id("statusLabel").textContent = text[0];
     $id("statusMain").textContent = text[1];
     $id("statusSub").textContent = text[2] || (s.cycle_day && s.phase !== "stale" ? `Cycle day ${s.cycle_day}` : "");

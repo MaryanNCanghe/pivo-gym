@@ -31,6 +31,7 @@ except ImportError:
     google_genai = None
     genai_types = None
 
+from . import foods
 from .cycle import summary_text
 from .cycle_views import cycle_data
 from .utils import get_daily_goal, profile_complete
@@ -112,6 +113,18 @@ def profile(request: HttpRequest) -> HttpResponse:
     from .models import ProgressPhoto
     photos = ProgressPhoto.objects.filter(user=request.user)
     return render(request, "fitness/profile.html", {"photos": photos})
+
+@login_required
+@require_POST
+def api_update_weight(request: HttpRequest) -> JsonResponse:
+    try:
+        weight = round(_number(_json_object(request).get("weight"), maximum=500), 1)
+        if weight < 20:
+            raise ValueError
+    except ValueError:
+        return JsonResponse({"error": "Enter a weight between 20 and 500 kg."}, status=400)
+    Profile.objects.update_or_create(user=request.user, defaults={"weight": weight})
+    return JsonResponse({"weight": weight})
 
 @login_required
 @require_POST
@@ -328,52 +341,26 @@ def meal_search(request: HttpRequest) -> JsonResponse:
     if not query:
         return JsonResponse({"results": []})
 
-    url = "https://api.nal.usda.gov/fdc/v1/foods/search"
-    params = {
-        "api_key": api_key,
-        "query": query,
-        "pageSize": 10,
-    }
-
     try:
-        r = requests.get(url, params=params, timeout=10)
-        r.raise_for_status()
-        data = r.json()
-    except Exception as e:
-        return JsonResponse({"error": "Search failed", "details": str(e)}, status=500)
-
-    foods = data.get("foods", [])
-    results = []
-
-    for f in foods:
-        desc = f.get("description", "")
-        nutrients = f.get("foodNutrients", [])
-        calories = protein = carbs = fat = 0
-
-        for n in nutrients:
-            amount = n.get("amount") or n.get("value") or 0
-            nutrient = n.get("nutrient", {})
-            number = nutrient.get("number")
-            nid = nutrient.get("id") or n.get("nutrientId")
-
-            if number == "208" or nid == 1008:
-                calories = amount
-            elif number == "203" or nid == 1003:
-                protein = amount
-            elif number == "205" or nid == 1005:
-                carbs = amount
-            elif number == "204" or nid == 1004:
-                fat = amount
-
-        results.append({
-            "name": desc,
-            "calories": int(calories),
-            "protein": float(protein),
-            "carbs": float(carbs),
-            "fat": float(fat),
-        })
+        results = foods.search(requests, api_key, query)
+    except Exception:
+        # The exception text can include the API key, so it must not reach the browser
+        return JsonResponse({"error": "Food search is unavailable right now."}, status=502)
 
     return JsonResponse({"results": results})
+
+# The second model answers when the first is overloaded
+FOOD_SCAN_MODELS = ("gemini-3.6-flash", "gemini-flash-lite-latest")
+
+
+def _ask_food_scan(client, contents):
+    for model in FOOD_SCAN_MODELS:
+        try:
+            return client.models.generate_content(model=model, contents=contents).text
+        except Exception:
+            if model == FOOD_SCAN_MODELS[-1]:
+                raise
+
 
 @login_required
 @require_POST
@@ -399,36 +386,35 @@ def food_scan(request: HttpRequest) -> JsonResponse:
     try:
         import base64
         image_bytes = base64.b64decode(image_data)
-        client = google_genai.Client(api_key=api_key)
+        client = google_genai.Client(
+            api_key=api_key, http_options=genai_types.HttpOptions(timeout=12000))
         prompt = (
             "Look at this plate of food. Estimate the total calories, protein (g), carbs (g), "
             "and fat (g). Reply ONLY with valid JSON in this exact format with no markdown: "
             '{"name": "...", "calories": 0, "protein": 0, "carbs": 0, "fat": 0}'
         )
-        response = client.models.generate_content(
-            model="gemini-3.6-flash",
-            contents=[
-                prompt,
-                genai_types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-            ],
-        )
-        text = response.text.strip()
+        text = _ask_food_scan(client, [
+            prompt,
+            genai_types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+        ]).strip()
         # Strip markdown code fences if present
         if text.startswith("```"):
             text = text.split("```")[1]
             if text.startswith("json"):
                 text = text[4:]
         result = json.loads(text.strip())
+        food = {
+            "name": str(result.get("name") or "Food"),
+            "calories": _number(result.get("calories"), cast=round),
+            "protein": _number(result.get("protein")),
+            "carbs": _number(result.get("carbs")),
+            "fat": _number(result.get("fat")),
+        }
     except Exception as e:
-        return JsonResponse({"error": "Scan failed", "details": str(e)}, status=500)
+        print("food_scan failed:", type(e).__name__)
+        return JsonResponse({"error": "The photo reader is busy. Please try again in a moment."}, status=502)
 
-    return JsonResponse({
-        "name": str(result.get("name", "Food")),
-        "calories": int(result.get("calories", 0)),
-        "protein": float(result.get("protein", 0)),
-        "carbs": float(result.get("carbs", 0)),
-        "fat": float(result.get("fat", 0)),
-    })
+    return JsonResponse(food)
 
 @login_required
 @require_POST
@@ -572,20 +558,21 @@ def steps_add_manual(request):
         return HttpResponseBadRequest("Invalid JSON")
 
     try:
-        steps_val = _number(payload.get("steps"), cast=int)
+        # "add" comes from the walk counter; "steps" sets the day's total
+        adding = "add" in payload
+        steps_val = _number(payload.get("add" if adding else "steps"), cast=int)
     except ValueError as e:
         return JsonResponse({"error": str(e)}, status=400)
     now = timezone.now()
 
-    StepSample.objects.update_or_create(
-        user=request.user,
-        start=now.replace(hour=0, minute=0, second=0, microsecond=0),
-        defaults={
-            "end": now,
-            "steps": steps_val,
-            "source": "manual"
-        }
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    sample, created = StepSample.objects.get_or_create(
+        user=request.user, start=midnight,
+        defaults={"end": now, "steps": steps_val, "source": "manual"},
     )
+    if not created:
+        StepSample.objects.filter(pk=sample.pk).update(
+            end=now, steps=models.F("steps") + steps_val if adding else steps_val)
 
     summary = update_today_summary(request.user)
 

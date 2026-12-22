@@ -38,11 +38,10 @@
   <div class="recipe-grid" id="defaultGrid">
     {% for r in default_recipes %}
     <div class="recipe-card" data-goal="{{ r.goal }}" data-meal="{{ r.meal_type }}">
-      {% cycle "https://images.pexels.com/photos/2173774/pexels-photo-2173774.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/5966437/pexels-photo-5966437.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/775032/pexels-photo-775032.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/2907454/pexels-photo-2907454.jpeg?auto=compress&cs=tinysrgb&w=480" as recipe_photo_default silent %}
-      {% if r.image %}
-        <img src="{{ r.image.url }}" alt="{{ r.name }}">
+      {% if r.cover_url %}
+        <img src="{{ r.cover_url }}" alt="{{ r.name }}" loading="lazy">
       {% else %}
-        <div class="recipe-placeholder-img" style="--photo:url('{{ recipe_photo_default }}')"></div>
+        <div class="recipe-no-photo" aria-hidden="true">🍽️</div>
       {% endif %}
       <div class="recipe-card-body">
         <div class="recipe-badges">
@@ -88,54 +87,78 @@
   </div>
 </section>
 
-<section class="section">
-  <div class="d-flex" style="justify-content:space-between;align-items:center;margin-bottom:1rem;">
-    <div>
-      <h3 class="card-title">My Recipe Book</h3>
-      <p class="text-muted-pivo" style="font-size:.85rem;">Save your own favourite recipes.</p>
+<section class="section recipe-book">
+  <header class="book-header">
+    <span class="book-icon" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.4 5 8 4.5 3.5 4.5v13.5c4.5 0 6.9.5 8.5 2 1.6-1.5 4-2 8.5-2V4.5c-4.5 0-6.9.5-8.5 2z"/><path d="M12 6.5V20"/></svg>
+    </span>
+    <div class="book-heading">
+      <h2 class="book-title">My Recipe Book</h2>
+      <p class="book-subtitle">{% if user_recipes %}{{ user_recipes|length }} saved recipe{{ user_recipes|length|pluralize }}{% else %}Your own favourites, all in one place{% endif %}</p>
     </div>
-    <button class="btn-primary-min" id="addRecipeToggle" style="font-size:.78rem;padding:.35rem .8rem;border-radius:20px;">＋ Add Recipe</button>
-  </div>
+    <button class="book-add" id="addRecipeToggle" type="button" aria-expanded="false" aria-controls="addRecipeForm">＋ Add Recipe</button>
+  </header>
 
   <form id="addRecipeForm" method="post" enctype="multipart/form-data"
         action="{% url 'add_recipe' %}" hidden>
     {% csrf_token %}
+    <label class="book-field">Recipe name
+      <input class="form-control" name="name" maxlength="200" placeholder="e.g. Grandma's chicken soup" required>
+    </label>
+
     <div class="add-recipe-grid">
-      <input class="form-control" name="name" placeholder="Recipe name" required>
+      <label class="book-field">Meal
+        <select class="form-control" name="meal_type" required>
+          <option value="breakfast">Breakfast</option>
+          <option value="lunch">Lunch</option>
+          <option value="dinner">Dinner</option>
+          <option value="snack">Snack</option>
+          <option value="pre_training">Pre-Training</option>
+          <option value="post_training">Post-Training</option>
+        </select>
+      </label>
+      <label class="book-field">Goal
+        <select class="form-control" name="goal">
+          <option value="">Any goal</option>
+          <option value="lose">Lose Weight</option>
+          <option value="maintain">Maintain</option>
+          <option value="gain">Gain Weight</option>
+        </select>
+      </label>
+    </div>
 
-      <select class="form-control" name="goal">
-        <option value="">Any goal</option>
-        <option value="lose">Lose Weight</option>
-        <option value="maintain">Maintain</option>
-        <option value="gain">Gain Weight</option>
-      </select>
+    <label class="book-field">Short description <small>optional</small>
+      <input class="form-control" name="description">
+    </label>
+    <label class="book-field">Ingredients <small>one per line</small>
+      <textarea class="form-control" name="ingredients" rows="4" required></textarea>
+    </label>
+    <label class="book-field">Instructions <small>optional</small>
+      <textarea class="form-control" name="instructions" rows="4"></textarea>
+    </label>
 
-      <select class="form-control" name="meal_type" required>
-        <option value="breakfast">Breakfast</option>
-        <option value="lunch">Lunch</option>
-        <option value="dinner">Dinner</option>
-        <option value="snack">Snack</option>
-        <option value="pre_training">Pre-Training</option>
-        <option value="post_training">Post-Training</option>
-      </select>
+    <div class="add-recipe-macros">
+      <label class="book-field">Calories
+        <input class="form-control" name="calories" type="number" inputmode="numeric" placeholder="kcal" min="0">
+      </label>
+      <label class="book-field">Protein
+        <input class="form-control" name="protein_g" type="number" inputmode="decimal" placeholder="g" min="0" step="0.1">
+      </label>
+      <label class="book-field">Carbs
+        <input class="form-control" name="carbs_g" type="number" inputmode="decimal" placeholder="g" min="0" step="0.1">
+      </label>
+      <label class="book-field">Fat
+        <input class="form-control" name="fat_g" type="number" inputmode="decimal" placeholder="g" min="0" step="0.1">
+      </label>
+    </div>
 
+    <label class="book-field">Photo <small>optional</small>
       <input class="form-control" type="file" name="image" accept="image/*">
-    </div>
+    </label>
 
-    <textarea class="form-control mt-2" name="description" placeholder="Short description" rows="2"></textarea>
-    <textarea class="form-control mt-2" name="ingredients" placeholder="Ingredients (one per line)" rows="4" required></textarea>
-    <textarea class="form-control mt-2" name="instructions" placeholder="Instructions" rows="4"></textarea>
-
-    <div class="add-recipe-macros mt-2">
-      <input class="form-control" name="calories" type="number" placeholder="kcal" min="0">
-      <input class="form-control" name="protein_g" type="number" placeholder="Protein g" min="0" step="0.1">
-      <input class="form-control" name="carbs_g" type="number" placeholder="Carbs g" min="0" step="0.1">
-      <input class="form-control" name="fat_g" type="number" placeholder="Fat g" min="0" step="0.1">
-    </div>
-
-    <div style="margin-top:.75rem;display:flex;gap:.5rem;">
-      <button type="submit" class="btn-primary-min">Save Recipe</button>
-      <button type="button" class="btn-outline-min" id="addRecipeCancel">Cancel</button>
+    <div class="book-form-actions">
+      <button type="button" class="book-cancel" id="addRecipeCancel">Cancel</button>
+      <button type="submit" class="book-save">Save Recipe</button>
     </div>
   </form>
 
@@ -144,11 +167,10 @@
     <div class="recipe-grid">
       {% for r in user_recipes %}
       <div class="recipe-card" data-goal="{{ r.goal }}" data-meal="{{ r.meal_type }}">
-        {% cycle "https://images.pexels.com/photos/2173774/pexels-photo-2173774.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/5966437/pexels-photo-5966437.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/775032/pexels-photo-775032.jpeg?auto=compress&cs=tinysrgb&w=480" "https://images.pexels.com/photos/2907454/pexels-photo-2907454.jpeg?auto=compress&cs=tinysrgb&w=480" as recipe_photo_user silent %}
-        {% if r.image %}
-          <img src="{{ r.image.url }}" alt="{{ r.name }}">
+        {% if r.cover_url %}
+          <img src="{{ r.cover_url }}" alt="{{ r.name }}" loading="lazy">
         {% else %}
-          <div class="recipe-placeholder-img" style="--photo:url('{{ recipe_photo_user }}')"></div>
+          <div class="recipe-no-photo" aria-hidden="true">🍽️</div>
         {% endif %}
         <div class="recipe-card-body">
           <div class="recipe-badges">
@@ -185,16 +207,18 @@
         </div>
         <form method="post" action="{% url 'delete_recipe' r.pk %}" class="user-recipe-delete">
           {% csrf_token %}
-          <button type="submit" class="delete-recipe-btn" title="Delete recipe">&times;</button>
+          <button type="submit" class="delete-recipe-btn" title="Delete recipe" aria-label="Delete {{ r.name }}">&times;</button>
         </form>
       </div>
       {% endfor %}
     </div>
     </div>
   {% else %}
-    <p class="text-muted-pivo text-center" style="padding:2rem 0;">
-      Your recipe book is empty, add your first recipe above.
-    </p>
+    <div class="book-empty">
+      <span class="book-empty-plate" aria-hidden="true">🍓</span>
+      <p class="book-empty-title">Your first page is waiting</p>
+      <p class="book-empty-text">Save a recipe you love and it will be here whenever you need it.</p>
+    </div>
   {% endif %}
 </section>
 

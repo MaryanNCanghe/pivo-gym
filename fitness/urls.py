@@ -25,6 +25,7 @@ urlpatterns = [
     ), name="password_reset_complete"),
 
     path("profile/", views.profile, name="profile"),
+    path("api/profile/weight/", views.api_update_weight, name="api_update_weight"),
     path("profile/avatar/", views.upload_avatar, name="upload_avatar"),
     path("profile/progress/add/", views.upload_progress_photo, name="upload_progress_photo"),
     path("profile/progress/delete/<int:pk>/", views.delete_progress_photo, name="delete_progress_photo"),

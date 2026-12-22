@@ -418,79 +418,26 @@
   font-size: .8rem;
 }
 
-/* ---------- Live search dropdown ---------- */
+.food-hint { padding: .5rem 0; font-size: .88rem; }
+.food-result-item .food-log-btn { flex: none; padding: .4rem .9rem; font-size: .82rem; }
 
-.search-dropdown {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-hover);
-  z-index: 200;
-  max-height: 320px;
-  overflow-y: auto;
-}
+/* ---------- How much was eaten ---------- */
 
-.search-dropdown-item {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  padding: .5rem .75rem;
-  border-bottom: 1px solid var(--border);
-  cursor: default;
-}
-
-.search-dropdown-item:last-child {
-  border-bottom: none;
-}
-
-.search-dropdown-item:hover {
+.food-amount {
+  margin-top: 1rem;
+  padding: 1rem;
   background: var(--ivory);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
-
-.search-dropdown-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.search-dropdown-name {
-  font-size: .875rem;
-  font-weight: 600;
-  color: var(--pebble);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.search-dropdown-macros {
-  font-size: .75rem;
-  color: var(--muted);
-  margin-top: .1rem;
-}
-
-.search-dropdown-log {
-  flex-shrink: 0;
-  background: var(--olive);
-  color: #fff;
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: .25rem .65rem;
-  font-size: .75rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background .15s;
-}
-
-.search-dropdown-log:hover {
-  background: var(--fern);
-}
-
-.search-dropdown-hint {
-  padding: .55rem .75rem;
-  font-size: .82rem;
-  color: var(--muted);
-  text-align: center;
+.food-amount p { margin: .75rem 0; font-weight: 700; color: var(--olive); }
+.food-amount-row { display: flex; gap: .5rem; margin-top: .6rem; }
+.food-amount-row input { flex: 0 0 84px; }
+.food-amount-row select { flex: 1; min-width: 0; }
+.food-amount-row button { flex: 1; padding: .6rem .8rem; }
+.food-amount .form-control { font-size: 1rem; }
+@media (max-width: 480px) {
+  .table-pivo td,
+  .table-pivo th { padding: .6rem .3rem; }
+  .table-pivo td:first-child { overflow-wrap: anywhere; }
 }

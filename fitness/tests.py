@@ -3,9 +3,12 @@ from datetime import date, timedelta
 
 from django.contrib.auth.models import User
 from django.core.management import call_command
+from unittest import mock
+
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
+from . import foods
 from .cycle import analyse, usable_lengths
 from .models import (
     Challenge, CustomExercise, CycleDay, DailySummary, MealEntry, Profile, Recipe, Workout,
@@ -42,6 +45,13 @@ class PageTests(PivoTestCase):
 
 
 class AccountTests(PivoTestCase):
+    def test_update_weight(self):
+        r = self.post_json("/api/profile/weight/", {"weight": "58,5"})
+        self.assertEqual(r.json(), {"weight": 58.5})
+        for bad in ["", "abc", 0, 900, None]:
+            self.assertEqual(self.post_json("/api/profile/weight/", {"weight": bad}).status_code, 400)
+        self.assertContains(self.client.get("/dashboard/"), "58.5")
+
     def test_register_without_username(self):
         self.client.logout()
         r = self.client.post("/register/", {"username": "", "password": "x", "confirmation": "x"})
@@ -89,6 +99,20 @@ class MealTests(PivoTestCase):
         self.client.post("/recipes/add/", {"name": "Cake", "calories": "1.5"})
         self.client.post("/recipes/add/", {"name": "Pie", "calories": "lots"})
         self.assertEqual(Recipe.objects.count(), before + 1)
+
+    def test_walk_adds_to_the_days_steps(self):
+        self.post_json("/steps/add/", {"steps": 1000})
+        self.assertEqual(self.post_json("/steps/add/", {"add": 25}).json()["steps"], 1025)
+        self.assertEqual(self.post_json("/steps/add/", {"steps": 900}).json()["steps"], 900)
+
+    def test_food_values_and_ranking(self):
+        def food(name, **extra):
+            return foods.parse({"description": name, "foodNutrients": [
+                {"nutrientId": 1003, "value": 10}, {"nutrientId": 1004, "value": 10}], **extra})
+        egg = food("Egg, whole, raw", foodMeasures=[
+            {"disseminationText": "1 large", "gramWeight": 50}, {"disseminationText": "Quantity not specified", "gramWeight": 50}])
+        self.assertEqual((egg["calories"], egg["portions"]), (130, [{"label": "1 large", "grams": 50}]))
+        self.assertGreater(foods.rank(egg, "eggs"), foods.rank(food("Bagels, egg"), "eggs"))
 
     def test_steps_invalid(self):
         self.assertEqual(self.post_json("/steps/add/", {"steps": "x"}).status_code, 400)
@@ -216,3 +240,40 @@ class CycleApiTests(PivoTestCase):
     def test_pages(self):
         self.assertEqual(self.client.get("/period/").status_code, 200)
         self.assertContains(self.client.get("/"), "Log your last period")
+
+
+class RecipePhotoTests(TestCase):
+    def test_every_built_in_recipe_has_its_own_photo(self):
+        from .models import Recipe
+        recipes = Recipe.objects.filter(is_default=True)
+        covers = {r.cover_url for r in recipes}
+        self.assertTrue(recipes)
+        self.assertNotIn("", covers)
+        self.assertEqual(len(covers), len(recipes))
+
+    def test_own_recipe_does_not_get_a_stock_photo(self):
+        from .models import Recipe
+        self.assertEqual(Recipe(name="Chicken Rice Bowl").cover_url, "")
+
+
+class FoodScanTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user("scan", password="x"))
+
+    def scan(self, answers):
+        with mock.patch.dict("os.environ", {"GEMINI_API_KEY": "secret-key"}), \
+             mock.patch("fitness.views.google_genai") as genai:
+            generate = genai.Client.return_value.models.generate_content
+            generate.side_effect = answers
+            return self.client.post("/meals/scan/", {"image": "aGk="}, content_type="application/json"), generate
+
+    def test_second_model_answers_when_first_is_overloaded(self):
+        answer = mock.Mock(text='```json\n{"name": "Toast", "calories": 420.4, "protein": 20}\n```')
+        r, generate = self.scan([RuntimeError("503"), answer])
+        self.assertEqual(r.json(), {"name": "Toast", "calories": 420, "protein": 20, "carbs": 0, "fat": 0})
+        self.assertEqual(generate.call_count, 2)
+
+    def test_failure_does_not_reveal_details(self):
+        r, _ = self.scan([RuntimeError("secret-key"), RuntimeError("secret-key")])
+        self.assertEqual(r.status_code, 502)
+        self.assertNotContains(r, "secret-key", status_code=502)

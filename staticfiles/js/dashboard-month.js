@@ -1,6 +1,61 @@
 document.addEventListener("DOMContentLoaded", () => {
   loadMonthlyChart();
+  initWeightEdit();
 });
+
+let monthlyChart = null;
+
+function initWeightEdit() {
+  const el = id => document.getElementById(id);
+  const form = el("weightForm");
+  if (!form) return;
+
+  const toggle = editing => {
+    el("weightView").hidden = editing;
+    form.hidden = !editing;
+    el("weightError").textContent = "";
+  };
+
+  el("weightEdit").addEventListener("click", () => {
+    const current = el("weightValue").textContent.trim();
+    el("weightInput").value = current === "--" ? "" : current;
+    toggle(true);
+    el("weightInput").select();
+  });
+
+  el("weightCancel").addEventListener("click", () => {
+    toggle(false);
+    el("weightEdit").focus();
+  });
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      const res = await fetch("/api/profile/weight/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": document.cookie.match(/csrftoken=([^;]+)/)?.[1] || "",
+        },
+        body: JSON.stringify({ weight: el("weightInput").value.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not save. Please try again.");
+
+      el("weightValue").textContent = data.weight;
+      toggle(false);
+      el("weightEdit").focus();
+
+      const line = monthlyChart?.data.datasets.find(d => d.label === "Weight");
+      if (line) {
+        line.data = line.data.map(() => data.weight);
+        monthlyChart.update();
+      }
+    } catch (err) {
+      el("weightError").textContent = err.message;
+    }
+  });
+}
 
 async function loadMonthlyChart() {
   if (typeof Chart === "undefined") return;
@@ -17,7 +72,7 @@ async function loadMonthlyChart() {
     const canvas = document.getElementById("dashboardChart");
     if (!canvas) return;
 
-    new Chart(canvas.getContext("2d"), {
+    monthlyChart = new Chart(canvas.getContext("2d"), {
       type: "bar",
       data: {
         labels: data.labels,

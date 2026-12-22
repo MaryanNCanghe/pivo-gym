@@ -1106,97 +1106,120 @@
   .section {
     padding: 1.5rem 1.2rem;
   }
-
-  /* ✅ goal + edit spacing */
-  .goal-row {
-    gap: 16px;
-    margin-top: 12px;
-  }
-
-  .edit-row {
-    gap: 10px;
-  }
-
-  /* ✅ session spacing */
-  #session {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin-top: 18px;
-  }
-
-  /* ✅ space between buttons */
-  #session button {
-    margin-top: 4px;
-  }
-
 }
 
 /* =========================
-   GOAL ACTIONS (EDIT / SAVE)
+   WEEKLY GOAL CARD
    ========================= */
 
-.edit-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;            /* ✅ spacing between Edit and Save */
-}
+.goal-card { background: linear-gradient(180deg, #fff0f7 0, #fff 55%); }
 
-/* ✅ text-style buttons */
+.goal-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+.goal-head h3 { color: var(--pebble); font-weight: 800; }
+
 .goal-edit-link,
 #goal-save {
-  background: none;
-  border: none;
-
-  font-size: 12px;
-  font-weight: 600;
-
-  color: var(--olive);
+  border: 0;
+  border-radius: 999px;
   cursor: pointer;
-
-  padding: 6px 4px;     /* ✅ gives clickable area */
-  line-height: 1;
-
-  transition: all 0.15s ease;
+  font-size: .82rem;
+  font-weight: 700;
+  min-height: 40px;
+  padding: .3rem 1rem;
 }
+.goal-edit-link { background: var(--oat); color: var(--pebble); }
+.goal-edit-link:hover { background: var(--dusk); }
+#goal-save { background: var(--olive); color: #fff; }
+#goal-save:hover { background: #c2185b; }
 
-/* ✅ hover */
-.goal-edit-link:hover,
-#goal-save:hover {
-  color: var(--fern);
-  text-decoration: underline;
-}
-
-/* ✅ make sure height matches input nicely */
-.edit-row input {
-  height: 34px;
-}
-/* =========================
-   Timer Circle Ring
-   ========================= */
-
-.timer-circle-wrap {
-  position: relative;
-  display: inline-flex;
+.goal-main {
   align-items: center;
-  justify-content: center;
+  display: flex;
+  gap: 1.25rem;
+  margin: 1.1rem 0;
 }
 
-.timer-ring { display: block; }
-
-.timer-ring-fg {
-  transition: stroke-dashoffset 1s linear;
+.goal-ring { flex: 0 0 124px; height: 124px; position: relative; }
+.goal-ring svg { display: block; height: 100%; transform: rotate(-90deg); width: 100%; }
+.goal-ring circle { fill: none; stroke-width: 11; }
+.goal-ring-bg { stroke: var(--oat); }
+.goal-ring-fg {
+  stroke: url(#goalGradient);
+  stroke-dasharray: 0 100;
+  stroke-linecap: butt;
+  transition: stroke-dasharray .6s ease;
 }
-
-.timer-circle-label {
-  position: absolute;
+.goal-ring-label {
+  align-items: center;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  inset: 0;
   justify-content: center;
+  position: absolute;
 }
+.goal-ring-label strong { color: var(--olive); font-size: 2.1rem; font-weight: 800; line-height: 1; }
+.goal-ring-label > span { color: var(--muted); font-size: .85rem; font-weight: 600; margin-top: .2rem; }
 
-.avg-time-row {
-  display: flex;
+.goal-info { flex: 1; min-width: 0; }
+.goal-message { color: var(--pebble); font-size: 1.05rem; font-weight: 700; line-height: 1.3; margin: 0 0 .35rem; }
+.goal-avg { color: var(--muted); font-size: .85rem; margin: 0; }
+.goal-avg strong { color: var(--pebble); }
+.edit-row { align-items: center; display: flex; gap: .5rem; }
+#goal-input:not([hidden]) { font-size: 1rem; height: 40px; margin-top: .6rem; text-align: center; width: 72px; }
+#goal-save:not([hidden]) { margin-top: .6rem; }
+
+.goal-week {
+  display: grid;
+  gap: .25rem;
+  grid-template-columns: repeat(7, 1fr);
+  list-style: none;
+  margin: 0 0 1.1rem;
+  padding: 0;
+}
+.goal-week li { color: var(--muted); font-size: .72rem; font-weight: 600; text-align: center; }
+.goal-week li.today { color: var(--olive); }
+.goal-week span {
   align-items: center;
+  background: var(--oat);
+  border-radius: 50%;
+  color: #fff;
+  display: flex;
+  font-size: .85rem;
+  height: 32px;
+  justify-content: center;
+  margin: 0 auto .3rem;
+  width: 32px;
+}
+.goal-week li.done span { background: var(--olive); }
+.goal-week li.today:not(.done) span { background: #fff; box-shadow: inset 0 0 0 2px var(--olive); }
+
+.goal-session { border-top: 1px solid var(--border); padding-top: 1rem; }
+.goal-timer {
+  align-items: center;
+  color: var(--muted);
+  display: flex;
+  font-size: .88rem;
+  font-weight: 600;
+  gap: .5rem;
+  margin-bottom: .8rem;
+}
+.goal-timer #timerDisplay { font-size: 1.5rem; margin-left: auto; }
+.goal-timer-dot { background: var(--dusk); border-radius: 50%; height: 9px; width: 9px; }
+.running .goal-timer-dot { animation: goal-pulse 1.4s ease-in-out infinite; background: var(--olive); }
+@keyframes goal-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .running .goal-timer-dot { animation: none; } }
+
+.goal-buttons { display: grid; gap: .6rem; grid-template-columns: 1fr 1fr; }
+.goal-buttons .btn { border-radius: 999px; font-size: .9rem; min-height: 46px; padding: .5rem; width: 100%; }
+
+.goal-buttons .btn-secondary:disabled { background: var(--oat); border-color: var(--oat); color: var(--pebble); opacity: 1; }
+
+@media (max-width: 640px) {
+  .goal-card { padding: 1.25rem 1.1rem; }
+  .goal-ring { flex-basis: 108px; height: 108px; }
+  .goal-main { gap: 1rem; }
 }

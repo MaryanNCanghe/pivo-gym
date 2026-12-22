@@ -8,6 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
 
 
+  <script src="{% static 'js/pedometer.js' %}" defer></script>
   <script src="{% static 'js/steps.js' %}" defer></script>
 {% endblock %}
 
@@ -37,10 +38,17 @@
   </div>
 </section>
 
+<section class="section" id="walkSection" hidden>
+  <h3 class="card-title">Count My Walk</h3>
+  <p class="text-muted-pivo">Uses your phone's motion sensor. Keep this page open and the screen on while you walk.</p>
+  <button id="walkBtn" class="btn-primary-min walk-btn" type="button">Start walking</button>
+  <p id="walkStatus" class="walk-status" role="status"></p>
+</section>
+
 <section class="section">
   <h3 class="card-title">Log Steps</h3>
   <form id="stepsLogForm" class="goal-inline mt-2">
-    <input id="stepsInput" class="form-control" type="number" min="1" max="100000"
+    <input id="stepsInput" class="form-control" type="number" inputmode="numeric" min="1" max="100000"
            placeholder="Total steps today" style="max-width: 200px;">
     <button class="btn-primary-min" type="submit">Save Steps</button>
   </form>
@@ -50,7 +58,7 @@
 <section class="section">
   <h3 class="card-title">Daily Goal</h3>
   <form id="stepsGoalForm" class="goal-inline mt-2">
-    <input class="form-control" type="number" name="goal" min="1000" step="500"
+    <input class="form-control" type="number" inputmode="numeric" name="goal" min="1000" step="500"
            placeholder="e.g., 10000" style="max-width: 200px;">
     <button class="btn btn-outline-min" type="submit">Set Goal</button>
   </form>

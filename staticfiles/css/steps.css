@@ -153,3 +153,7 @@
   padding: 0 14px;
 }
 
+
+/* Walk counter */
+.walk-btn { width: 100%; max-width: 320px; min-height: 52px; border-radius: 999px; font-size: 1.05rem; }
+.walk-status { min-height: 1.6em; margin: .75rem 0 0; font-weight: 700; color: var(--pebble); }

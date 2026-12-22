@@ -38,14 +38,37 @@
     localStorage.setItem("weeklyGoalTarget", String(val));
   }
 
-  function updateGoalUIFromSummary(summary) {
-    const done = document.querySelector("#goal-done");
-    const target = document.querySelector("#goal-target");
-    const avgEl = document.querySelector("#avg-duration");
+  function goalMessage(done, goal) {
+    if (!goal) return "Choose how many sessions you want each week";
+    if (done >= goal) return "Goal reached, well done!";
+    const left = goal - done;
+    return `${left} more session${left === 1 ? "" : "s"} to go`;
+  }
 
-    if (done) done.textContent = summary.daysAchieved ?? 0;
-    if (target) target.textContent = summary.weeklyGoal ?? 0;
-    if (avgEl) avgEl.textContent = summary.avgDuration ? `${summary.avgDuration} min` : "—";
+  function updateGoalUIFromSummary(summary) {
+    const doneEl = document.querySelector("#goal-done");
+    if (!doneEl) return;
+    const done = summary.daysAchieved || 0;
+    const goal = summary.weeklyGoal || 0;
+
+    doneEl.textContent = done;
+    document.querySelector("#goal-target").textContent = goal || "–";
+    document.querySelector("#avg-duration").textContent =
+      summary.avgDuration ? `${summary.avgDuration} min` : "—";
+    document.querySelector("#goal-message").textContent = goalMessage(done, goal);
+    const percent = goal ? Math.min(100, (done / goal) * 100) : 0;
+    document.querySelector("#goal-ring-fg").style.strokeDasharray = `${percent} 100`;
+
+    document.querySelector("#goal-week").replaceChildren(...summary.labels.map((label, i) => {
+      const count = summary.counts[i];
+      const day = document.createElement("li");
+      day.classList.toggle("done", count > 0);
+      day.classList.toggle("today", i === summary.labels.length - 1);
+      const dot = document.createElement("span");
+      dot.textContent = count > 1 ? count : count ? "✓" : "";
+      day.append(dot, label);
+      return day;
+    }));
   }
 
   function initGoalSaving() {
@@ -88,8 +111,16 @@
     out.textContent = `${m}:${s}`;
   }
 
+  function showRunning(running) {
+    const startBtn = document.querySelector("#logTodayBtn");
+    document.querySelector("#session").classList.toggle("running", running);
+    startBtn.disabled = running;
+    startBtn.textContent = running ? "In progress…" : "Start Session";
+  }
+
   function startTimer() {
     sessionStart = Date.now();
+    showRunning(true);
     clearInterval(timerInt);
     timerInt = setInterval(updateTimerDisplay, 1000);
   }
@@ -98,6 +129,7 @@
     if (!sessionStart) return 0;
     const diff = Date.now() - sessionStart;
     sessionStart = null;
+    showRunning(false);
     clearInterval(timerInt);
     timerInt = null;
     updateTimerDisplay();
@@ -146,9 +178,8 @@ function initGoalToggle() {
 
   toggleBtn.addEventListener("click", () => {
     if (!editing) {
-      input.value = targetSpan.textContent;
+      input.value = parseInt(targetSpan.textContent, 10) || 3;
 
-      targetSpan.hidden = true;
       input.hidden = false;
       saveBtn.hidden = false;
 
@@ -156,11 +187,10 @@ function initGoalToggle() {
       editing = true;
 
     } else {
-      targetSpan.hidden = false;
       input.hidden = true;
       saveBtn.hidden = true;
 
-      toggleBtn.textContent = "Edit your goal";
+      toggleBtn.textContent = "Edit";
       editing = false;
     }
   });
@@ -171,11 +201,10 @@ function initGoalToggle() {
 
     targetSpan.textContent = v;
 
-    targetSpan.hidden = false;
     input.hidden = true;
     saveBtn.hidden = true;
 
-    toggleBtn.textContent = "Edit your goal";
+    toggleBtn.textContent = "Edit";
     editing = false;
   });
 }

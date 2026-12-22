@@ -17,9 +17,9 @@
 
 <!-- Challenge Board -->
 <div class="section" id="challengeBoard">
-  <div class="d-flex" style="justify-content:space-between;align-items:center;margin-bottom:.85rem;">
-    <h3 class="card-title" style="margin:0;">Weekly Challenges</h3>
-    <button class="btn-primary-min" onclick="document.getElementById('challengeForm').hidden=!document.getElementById('challengeForm').hidden" style="font-size:.75rem;padding:.3rem .8rem;border-radius:20px;">＋ New Challenge</button>
+  <div class="challenge-head">
+    <h3 class="card-title">Weekly Challenges</h3>
+    <button type="button" class="btn-primary-min challenge-new-btn" aria-label="New challenge" onclick="document.getElementById('challengeForm').hidden=!document.getElementById('challengeForm').hidden">＋ New<span class="challenge-new-word"> Challenge</span></button>
   </div>
 
   <div id="challengeForm" hidden style="background:var(--ivory);border:1px solid var(--border);border-radius:12px;padding:1rem;margin-bottom:1rem;">
@@ -35,6 +35,11 @@
   </div>
 
   <div id="challengeList"></div>
+  <nav id="challengePager" class="challenge-pager" aria-label="Challenge pages" hidden>
+    <button type="button" id="challengePrev" class="btn-outline-min" aria-label="Previous page">‹</button>
+    <span id="challengePageLabel" aria-live="polite"></span>
+    <button type="button" id="challengeNext" class="btn-outline-min" aria-label="Next page">›</button>
+  </nav>
 </div>
 
 <!-- Create post -->

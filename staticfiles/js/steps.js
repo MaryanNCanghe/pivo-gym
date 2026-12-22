@@ -57,6 +57,100 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // ── Count a walk with the motion sensor (phones only) ─────────────
+  const walkSection = document.getElementById("walkSection");
+  const isPhone = window.matchMedia("(pointer: coarse)").matches;
+  if (walkSection && isPhone && window.DeviceMotionEvent && window.Pedometer) {
+    walkSection.hidden = false;
+    const walkBtn = document.getElementById("walkBtn");
+    const walkStatus = document.getElementById("walkStatus");
+    let walking = false, walked = 0, unsaved = 0, saving = false, gotMotion = false;
+    let wakeLock = null, saveTimer = null;
+
+    const say = text => { walkStatus.textContent = text; };
+    const pedometer = new Pedometer(n => {
+      walked += n;
+      unsaved += n;
+      updateUI(stepsToday + n, stepsGoal);
+      say(`${walked.toLocaleString()} steps on this walk`);
+    });
+
+    const onMotion = e => {
+      const a = e.accelerationIncludingGravity;
+      if (!a || a.x === null) return;
+      gotMotion = true;
+      pedometer.add(a.x, a.y, a.z, e.timeStamp);
+    };
+
+    const saveWalk = async () => {
+      if (!unsaved || saving) return;
+      saving = true;
+      const sent = unsaved;
+      try {
+        const res = await fetch("/steps/add/", {
+          method: "POST",
+          keepalive: true,   // finishes even if the page is being closed
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+          body: JSON.stringify({ add: sent }),
+        });
+        if (!res.ok) throw new Error();
+        unsaved -= sent;
+      } catch {
+        say(`${walked.toLocaleString()} steps on this walk. Not saved yet, trying again soon.`);
+      } finally {
+        saving = false;
+      }
+    };
+
+    const keepAwake = async () => {
+      try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
+    };
+
+    const stopWalk = async () => {
+      walking = false;
+      window.removeEventListener("devicemotion", onMotion);
+      clearInterval(saveTimer);
+      wakeLock?.release().catch(() => {});
+      wakeLock = null;
+      walkBtn.textContent = "Start walking";
+      await saveWalk();
+      if (!unsaved) say(walked ? `Walk saved: ${walked.toLocaleString()} steps` : "No steps counted.");
+    };
+
+    walkBtn.addEventListener("click", async () => {
+      if (walking) { stopWalk(); return; }
+      try {
+        // iPhones ask for permission, and only after a tap
+        const ask = DeviceMotionEvent.requestPermission;
+        if (ask && await ask.call(DeviceMotionEvent) !== "granted") throw new Error();
+      } catch {
+        say("Motion access is off. Allow it for this site in your browser settings, or type your steps below.");
+        return;
+      }
+      walking = true;
+      walked = 0;
+      gotMotion = false;
+      pedometer.reset();
+      window.addEventListener("devicemotion", onMotion);
+      saveTimer = setInterval(saveWalk, 15000);
+      keepAwake();
+      walkBtn.textContent = "Finish walk";
+      say("Start walking. Counting begins after a few steps.");
+      setTimeout(() => {
+        if (walking && !gotMotion) {
+          stopWalk();
+          say("This phone isn't sharing its motion sensor. You can type your steps below.");
+        }
+      }, 3000);
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) saveWalk();
+      else if (walking) { pedometer.reset(); keepAwake(); }
+    });
+    window.addEventListener("pagehide", saveWalk);
+  }
+
   // ── Save goal (persists to DB via meal_goals endpoint) ────────────
   goalForm?.addEventListener("submit", async (e) => {
     e.preventDefault();

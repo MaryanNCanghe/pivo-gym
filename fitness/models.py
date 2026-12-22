@@ -3,6 +3,8 @@ from django.db import models
 from django.utils import timezone
 from django.db.models import Sum
 
+from .recipe_photos import photo_url
+
 OBJECTIVE_CHOICES = [
     ("lose", "Lose Weight"),
     ("gain", "Gain Weight"),
@@ -189,6 +191,13 @@ class Recipe(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.goal or 'any'})"
+
+    @property
+    def cover_url(self):
+        """The uploaded photo, else the stock photo of a built-in recipe, else empty."""
+        if self.image:
+            return self.image.url
+        return photo_url(self.name) if self.is_default else ""
 
 
 class WorkoutSession(models.Model):

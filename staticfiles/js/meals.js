@@ -56,9 +56,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     calLeftEl.textContent = remainingCalories;
 
-   const pLeft = Math.max(0, goal.protein - summary.protein);
-const cLeft = Math.max(0, goal.carbs - summary.carbs);
-const fLeft = Math.max(0, goal.fat - summary.fat);
+   const left = (g, s) => Math.max(0, Math.round((g - s) * 10) / 10);
+   const pLeft = left(goal.protein, summary.protein);
+const cLeft = left(goal.carbs, summary.carbs);
+const fLeft = left(goal.fat, summary.fat);
 
 proLeftEl.textContent = `${pLeft}g`;
 carbLeftEl.textContent = `${cLeft}g`;
@@ -112,12 +113,13 @@ fatBar.style.width = goal.fat
   data.meals.forEach(m => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${m.name}</td>
+      <td></td>
       <td>${m.calories}</td>
       <td>${m.protein}</td>
       <td>${m.carbs}</td>
       <td>${m.fat}</td>
     `;
+    tr.cells[0].textContent = m.name;
 mealsTable.prepend(tr);
  });
 }
@@ -214,132 +216,141 @@ if (datePicker.value) {
 
   // ── Food search ──────────────────────────────────────────────
   const foodSearchInput = document.getElementById("foodSearchInput");
-  const foodSearchBtn = document.getElementById("foodSearchBtn");
-  const foodSearchResults = document.getElementById("foodSearchResults");
+  const foodResults = document.getElementById("foodSearchResults");
+  const amountForm = document.getElementById("foodAmount");
+  const amountInput = document.getElementById("foodQuantity");
+  const amountUnit = document.getElementById("foodUnit");
+  let searchTimer = null;
+  let searchId = 0;
+  let picked = null;
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function showFoodHint(text) {
+    foodResults.replaceChildren(el("li", "text-muted-pivo food-hint", text));
+  }
 
   async function runFoodSearch() {
+    clearTimeout(searchTimer);
     const q = foodSearchInput.value.trim();
-    if (!q) return;
-    foodSearchResults.innerHTML = "<li class='text-muted-pivo' style='padding:.4rem 0'>Searching…</li>";
+    const id = ++searchId;   // ignore answers to older searches
+    closeAmount();
+    if (q.length < 2) { foodResults.replaceChildren(); return; }
+    showFoodHint("Searching…");
     try {
       const res = await fetch(`/meals/search/?q=${encodeURIComponent(q)}`);
       const data = await res.json();
-      foodSearchResults.innerHTML = "";
-      if (!data.results || !data.results.length) {
-        foodSearchResults.innerHTML = "<li class='text-muted-pivo' style='padding:.4rem 0'>No results found.</li>";
-        return;
-      }
-      data.results.forEach(item => {
-        const li = document.createElement("li");
-        li.className = "food-result-item";
-        li.innerHTML = `
-          <div class="food-result-info">
-            <span class="food-result-name">${item.name}</span>
-            <span class="food-result-macros text-muted-pivo">${item.calories} kcal &middot; P:${item.protein}g &middot; C:${item.carbs}g &middot; F:${item.fat}g</span>
-          </div>
-          <button class="btn-primary-min food-log-btn">Log</button>
-        `;
-        li.querySelector(".food-log-btn").onclick = async () => {
-          await fetch("/meals/log/", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken },
-            body: JSON.stringify({
-              name: item.name,
-              calories: item.calories,
-              protein_g: item.protein,
-              carbs_g: item.carbs,
-              fat_g: item.fat,
-              logged_at: datePicker.value,
-            }),
-          });
-          foodSearchResults.innerHTML = "";
-          foodSearchInput.value = "";
-          loadDay(datePicker.value);
-        };
-        foodSearchResults.appendChild(li);
+      if (id !== searchId) return;
+      if (!res.ok) throw new Error(data.error);
+      if (!data.results.length) { showFoodHint("No results. Try a simpler name in English, like “rice” or “egg”."); return; }
+      foodResults.replaceChildren(...data.results.map(foodRow));
+    } catch (err) {
+      if (id === searchId) showFoodHint(err.message || "Search failed. Please try again.");
+    }
+  }
+
+  function foodRow(food) {
+    const li = el("li", "food-result-item");
+    const info = el("div", "food-result-info");
+    info.append(
+      el("span", "food-result-name", food.name),
+      el("span", "food-result-macros text-muted-pivo",
+        `${food.brand ? food.brand + " · " : ""}${food.calories} kcal per 100 g`));
+    const btn = el("button", "btn-primary-min food-log-btn", "Choose");
+    btn.type = "button";
+    btn.setAttribute("aria-label", `Choose ${food.name}`);
+    btn.onclick = () => openAmount(food);
+    li.append(info, btn);
+    return li;
+  }
+
+  // Everything from the database is per 100 g, so ask how much was eaten
+  function openAmount(food) {
+    picked = food;
+    document.getElementById("foodAmountName").textContent = food.name;
+    amountUnit.replaceChildren(
+      ...food.portions.map(p => new Option(`${p.label} (${p.grams} g)`, p.grams)),
+      new Option("grams", "1"));
+    amountUnit.selectedIndex = 0;
+    resetQuantity();
+    foodResults.replaceChildren();
+    amountForm.hidden = false;
+    amountInput.focus();
+    amountInput.select();
+  }
+
+  function closeAmount() {
+    picked = null;
+    amountForm.hidden = true;
+  }
+
+  function resetQuantity() {
+    const grams = amountUnit.selectedIndex === amountUnit.options.length - 1;
+    amountInput.value = grams ? 100 : 1;
+    showAmount();
+  }
+
+  function eaten() {
+    const quantity = parseFloat(amountInput.value.replace(",", "."));
+    const grams = quantity * Number(amountUnit.value);
+    if (!picked || !(grams > 0) || grams > 10000) return null;
+    const scale = value => Math.round(value * grams / 10) / 10;
+    return {
+      grams: Math.round(grams), calories: Math.round(picked.calories * grams / 100),
+      protein_g: scale(picked.protein), carbs_g: scale(picked.carbs), fat_g: scale(picked.fat),
+    };
+  }
+
+  function showAmount() {
+    const e = eaten();
+    document.getElementById("foodAmountTotal").textContent = e
+      ? `${e.calories} kcal · P ${e.protein_g}g · C ${e.carbs_g}g · F ${e.fat_g}g`
+      : "Enter an amount.";
+    document.getElementById("foodAmountSave").disabled = !e;
+  }
+
+  amountUnit.addEventListener("change", resetQuantity);
+  amountInput.addEventListener("input", showAmount);
+  document.getElementById("foodAmountCancel").onclick = closeAmount;
+
+  amountForm.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const e = eaten();
+    if (!e) return;
+    const save = document.getElementById("foodAmountSave");
+    save.disabled = true;
+    try {
+      const res = await fetch("/meals/log/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken },
+        body: JSON.stringify({
+          name: `${picked.name.slice(0, 230)} (${e.grams} g)`,
+          calories: e.calories, protein_g: e.protein_g, carbs_g: e.carbs_g, fat_g: e.fat_g,
+          logged_at: datePicker.value,
+        }),
       });
+      if (!res.ok) throw new Error();
+      closeAmount();
+      foodSearchInput.value = "";
+      loadDay(datePicker.value);
     } catch {
-      foodSearchResults.innerHTML = "<li class='text-muted-pivo' style='padding:.4rem 0'>Search failed.</li>";
+      document.getElementById("foodAmountTotal").textContent = "Could not save. Please try again.";
+      save.disabled = false;
     }
-  }
+  });
 
-  foodSearchBtn.onclick = runFoodSearch;
+  document.getElementById("foodSearchBtn").onclick = runFoodSearch;
   foodSearchInput.addEventListener("keydown", e => {
-    if (e.key === "Enter") { e.preventDefault(); closeDropdown(); runFoodSearch(); }
-    if (e.key === "Escape") closeDropdown();
+    if (e.key === "Enter") { e.preventDefault(); runFoodSearch(); }
   });
-
-  // ── Live search dropdown ──────────────────────────────────────────
-  const searchDropdown = document.getElementById("searchDropdown");
-  let dropdownTimer = null;
-
-  function closeDropdown() {
-    searchDropdown.hidden = true;
-    searchDropdown.innerHTML = "";
-  }
-
-  function renderDropdown(items) {
-    searchDropdown.innerHTML = "";
-    if (!items.length) {
-      searchDropdown.innerHTML = '<div class="search-dropdown-hint">No results found</div>';
-      searchDropdown.hidden = false;
-      return;
-    }
-    items.slice(0, 6).forEach(item => {
-      const div = document.createElement("div");
-      div.className = "search-dropdown-item";
-      div.innerHTML = `
-        <div class="search-dropdown-info">
-          <div class="search-dropdown-name">${item.name}</div>
-          <div class="search-dropdown-macros">${item.calories} kcal &middot; P:${item.protein}g &middot; C:${item.carbs}g &middot; F:${item.fat}g</div>
-        </div>
-        <button class="search-dropdown-log">Log</button>
-      `;
-      div.querySelector(".search-dropdown-log").addEventListener("click", async e => {
-        e.stopPropagation();
-        await fetch("/meals/log/", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken },
-          body: JSON.stringify({
-            name: item.name,
-            calories: item.calories,
-            protein_g: item.protein,
-            carbs_g: item.carbs,
-            fat_g: item.fat,
-            logged_at: datePicker.value,
-          }),
-        });
-        closeDropdown();
-        foodSearchInput.value = "";
-        foodSearchResults.innerHTML = "";
-        loadDay(datePicker.value);
-      });
-      searchDropdown.appendChild(div);
-    });
-    searchDropdown.hidden = false;
-  }
-
   foodSearchInput.addEventListener("input", () => {
-    clearTimeout(dropdownTimer);
-    const q = foodSearchInput.value.trim();
-    if (q.length < 2) { closeDropdown(); return; }
-    searchDropdown.innerHTML = '<div class="search-dropdown-hint">Searching…</div>';
-    searchDropdown.hidden = false;
-    dropdownTimer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/meals/search/?q=${encodeURIComponent(q)}`);
-        const data = await res.json();
-        renderDropdown(data.results || []);
-      } catch {
-        closeDropdown();
-      }
-    }, 380);
-  });
-
-  document.addEventListener("click", e => {
-    if (!foodSearchInput.contains(e.target) && !searchDropdown.contains(e.target)) {
-      closeDropdown();
-    }
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runFoodSearch, 450);
   });
 
   // ── Food scanner ─────────────────────────────────────────────
@@ -367,45 +378,57 @@ if (datePicker.value) {
     scanData = null;
   };
 
+  // Phone photos are too large to upload as they are
+  async function shrinkPhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.85);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   scanFileInput.onchange = async () => {
     const file = scanFileInput.files[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const dataUrl = e.target.result;
-      // dataUrl = "data:image/jpeg;base64,..."
-      const base64 = dataUrl.split(",")[1];
-      const mimeType = file.type || "image/jpeg";
+    scanThumb.src = "";
+    scanPreview.hidden = false;
+    scanSpinner.hidden = false;
+    scanResult.hidden = true;
+    scanCameraBtn.disabled = true;
+    scanData = null;
 
+    try {
+      const dataUrl = await shrinkPhoto(file);
       scanThumb.src = dataUrl;
-      scanPreview.hidden = false;
-      scanSpinner.hidden = false;
-      scanResult.hidden = true;
-      scanCameraBtn.disabled = true;
-
-      try {
-        const res = await fetch("/meals/scan/", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken },
-          body: JSON.stringify({ image: base64, mime_type: mimeType }),
-        });
-        const data = await res.json();
-        if (data.error) throw new Error(data.error);
-        scanData = data;
-        scanResultName.textContent = data.name;
-        scanResultMacros.textContent = `${data.calories} kcal · P:${data.protein}g · C:${data.carbs}g · F:${data.fat}g`;
-        scanResult.hidden = false;
-      } catch (err) {
-        scanResultName.textContent = "Could not analyze image.";
-        scanResultMacros.textContent = err.message || "";
-        scanResult.hidden = false;
-      } finally {
-        scanSpinner.hidden = true;
-        scanCameraBtn.disabled = false;
-      }
-    };
-    reader.readAsDataURL(file);
+      const res = await fetch("/meals/scan/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken },
+        body: JSON.stringify({ image: dataUrl.split(",")[1], mime_type: "image/jpeg" }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      scanData = data;
+      scanResultName.textContent = data.name;
+      scanResultMacros.textContent = `${data.calories} kcal · P:${data.protein}g · C:${data.carbs}g · F:${data.fat}g`;
+    } catch (err) {
+      scanResultName.textContent = "Could not analyze image.";
+      scanResultMacros.textContent = err.message || "";
+    } finally {
+      scanLogBtn.hidden = !scanData;
+      scanResult.hidden = false;
+      scanSpinner.hidden = true;
+      scanCameraBtn.disabled = false;
+    }
   };
 
   scanLogBtn.onclick = async () => {

@@ -40,7 +40,13 @@
   border: 1px solid var(--border);
   cursor: pointer;
   transition: transform .15s, box-shadow .15s;
+  padding: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
 }
+
+.vid-card:focus-visible { outline: 3px solid var(--pebble); outline-offset: 2px; }
 
 .vid-card:hover {
   transform: translateY(-2px);
@@ -49,6 +55,8 @@
 
 .vid-thumb {
   position: relative;
+  display: block;
+  width: 100%;
   aspect-ratio: 16/9;
   overflow: hidden;
   background: #111;
@@ -67,12 +75,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0,0,0,.3);
-  opacity: 0;
-  transition: opacity .15s;
+  background: rgba(0,0,0,.18);
+  transition: background .15s;
 }
 
-.vid-card:hover .vid-play-btn { opacity: 1; }
+.vid-play-btn svg {
+  box-sizing: content-box;
+  padding: 11px;
+  border-radius: 50%;
+  background: var(--olive);
+}
+
+.vid-card:hover .vid-play-btn { background: rgba(0,0,0,.35); }
 
 .vid-duration {
   position: absolute;
@@ -89,6 +103,9 @@
 .vid-info {
   padding: .6rem .75rem .75rem;
 }
+
+.vid-title,
+.vid-sub { display: block; }
 
 .vid-title {
   font-size: .82rem;
@@ -119,3 +136,34 @@
 @media (max-width: 400px) {
   .vid-grid { grid-template-columns: repeat(2, 1fr); gap: .65rem; }
 }
+
+/* Player */
+.vid-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  padding: max(.75rem, env(safe-area-inset-top, 0px)) .75rem .75rem;
+  background: rgba(40, 14, 32, .9);
+  overflow-y: auto;
+}
+
+.vid-player {
+  width: 100%;
+  max-width: min(960px, calc((100vh - 190px) * 16 / 9));
+  min-width: min(100%, 320px);
+  margin: auto;
+  background: #fff;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.vid-player-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem .5rem .5rem 1rem; }
+.vid-player-head h2 { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--pebble); }
+.vid-close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--oat); color: var(--pebble); font-size: 1.6rem; line-height: 1; }
+.vid-frame { aspect-ratio: 16/9; background: #111; }
+.vid-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.vid-player-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1rem 1rem; }
+.vid-player-foot p { margin: 0; font-size: .88rem; color: var(--muted); }
+.vid-player-nav { display: flex; gap: .5rem; }
+.vid-player-nav button { padding: .55rem 1.1rem; }
