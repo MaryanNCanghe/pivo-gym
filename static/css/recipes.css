@@ -218,6 +218,7 @@
 /* ── Add recipe form ──────────────────────────────────────────────────────── */
 .recipe-book {
   background: linear-gradient(180deg, #fff0f7 0, #fff 150px);
+  scroll-margin-top: 90px;
 }
 
 .book-header {
