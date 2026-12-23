@@ -77,12 +77,13 @@
       var orig = btn.textContent;
       btn.disabled = true;
       try {
-        await fetch(url, { method: "POST", headers: { "X-CSRFToken": csrftoken } });
+        var res = await fetch(url, { method: "POST", headers: { "X-CSRFToken": csrftoken } });
+        if (!res.ok) throw new Error();
         btn.textContent = "Added ✓";
-        setTimeout(function () { btn.textContent = orig; btn.disabled = false; }, 2000);
       } catch (e) {
-        btn.disabled = false;
+        btn.textContent = "Couldn't add, try again";
       }
+      setTimeout(function () { btn.textContent = orig; btn.disabled = false; }, 2000);
     });
   });
 

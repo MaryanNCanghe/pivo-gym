@@ -5,7 +5,7 @@ import json
 import os
 import urllib.parse
 from django.db import models
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
@@ -230,19 +230,19 @@ def delete_recipe(request: HttpRequest, pk: int) -> HttpResponse:
 @require_POST
 def log_recipe_as_meal(request: HttpRequest, pk: int) -> HttpResponse:
     from .models import Recipe
-    try:
-        recipe = Recipe.objects.get(pk=pk)
-        MealEntry.objects.create(
-            user=request.user,
-            name=recipe.name,
-            calories=recipe.calories,
-            protein_g=recipe.protein_g,
-            carbs_g=recipe.carbs_g,
-            fat_g=recipe.fat_g,
-        )
-        update_today_summary(request.user)
-    except Recipe.DoesNotExist:
-        pass
+    # Built-in recipes and the user's own, never someone else's
+    recipe = Recipe.objects.filter(Q(is_default=True) | Q(user=request.user), pk=pk).first()
+    if recipe is None:
+        return JsonResponse({"error": "Recipe not found."}, status=404)
+    MealEntry.objects.create(
+        user=request.user,
+        name=recipe.name,
+        calories=recipe.calories,
+        protein_g=recipe.protein_g,
+        carbs_g=recipe.carbs_g,
+        fat_g=recipe.fat_g,
+    )
+    update_today_summary(request.user)
     return JsonResponse({"ok": True})
 
 @login_required

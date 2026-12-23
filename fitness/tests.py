@@ -94,6 +94,19 @@ class MealTests(PivoTestCase):
         self.post_json("/meals/clear-today/", {"date": day.isoformat()})
         self.assertEqual(DailySummary.objects.get(date=day).calories, 0)
 
+    def test_own_recipe_counts_towards_today(self):
+        mine = Recipe.objects.create(user=self.user, name="Soup", meal_type="lunch", calories=320, protein_g=20)
+        self.assertContains(self.client.get("/recipes/"), f"/recipes/{mine.pk}/log/")
+        self.assertEqual(self.client.post(f"/recipes/{mine.pk}/log/").status_code, 200)
+        day = self.client.get("/meals/day/").json()
+        self.assertEqual((day["summary"]["calories"], day["meals"][0]["name"]), (320, "Soup"))
+
+    def test_cannot_log_someone_elses_recipe(self):
+        other = User.objects.create_user("other", password="pass12345")
+        theirs = Recipe.objects.create(user=other, name="Secret", meal_type="lunch", calories=100)
+        self.assertEqual(self.client.post(f"/recipes/{theirs.pk}/log/").status_code, 404)
+        self.assertFalse(MealEntry.objects.filter(user=self.user).exists())
+
     def test_recipe_numbers(self):
         before = Recipe.objects.count()
         self.client.post("/recipes/add/", {"name": "Cake", "calories": "1.5"})

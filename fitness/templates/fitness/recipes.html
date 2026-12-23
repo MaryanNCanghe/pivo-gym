@@ -189,7 +189,10 @@
             {% if r.carbs_g %}<span>C {{ r.carbs_g }}g</span>{% endif %}
             {% if r.fat_g %}<span>F {{ r.fat_g }}g</span>{% endif %}
           </div>
-          <button class="expand-btn btn-outline-min mt-2" type="button">See recipe ›</button>
+          <div class="d-flex gap-2 mt-2 flex-wrap">
+            <button class="expand-btn btn-outline-min" type="button">See recipe ›</button>
+            <button class="log-recipe-btn btn-primary-min" data-url="{% url 'log_recipe_as_meal' r.pk %}" type="button" style="font-size:.78rem;padding:.3rem .7rem;">＋ Add to Meals</button>
+          </div>
         </div>
         <div class="recipe-expand" hidden>
           {% if r.ingredients %}
