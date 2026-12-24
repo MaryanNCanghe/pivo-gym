@@ -151,10 +151,10 @@ class MealTests(PivoTestCase):
         self.assertEqual((egg["calories"], egg["portions"]), (130, [{"label": "1 large", "grams": 50}]))
         self.assertGreater(foods.rank(egg, "eggs"), foods.rank(food("Bagels, egg"), "eggs"))
 
-    def sync(self, key, steps):
+    def sync(self, key, steps, **more):
         from django.test import Client
         return Client(enforce_csrf_checks=True).post(
-            "/api/steps/sync/", json.dumps({"key": key, "steps": steps}), content_type="application/json")
+            "/api/steps/sync/", json.dumps({"key": key, "steps": steps, **more}), content_type="application/json")
 
     def test_apple_health_sync(self):
         key = self.client.post("/api/steps/key/").json()["key"]
@@ -173,6 +173,19 @@ class MealTests(PivoTestCase):
         self.assertEqual(self.sync(key, 7000).status_code, 403)
         self.client.post("/api/steps/key/delete/")
         self.assertEqual(self.sync(new, 7000).status_code, 403)
+
+    def test_apple_health_calories(self):
+        key = self.client.post("/api/steps/key/").json()["key"]
+        active = lambda: self.client.get("/steps/").context["kcal_active"]
+        for none in ({}, {"calories": ""}, {"calories": "x"}, {"calories": 10**5}):
+            self.assertEqual(self.sync(key, 5000, **none).content.decode(), "5,000 steps today in Pivo")
+        self.assertEqual(active(), 0)
+        self.assertContains(self.sync(key, 6000, calories="1\u00a0312"), "1,312 kcal burned")
+        self.post_json("/steps/add/", {"steps": 100})   # other changes to the day keep it
+        self.sync(key, 6100)
+        self.assertEqual(active(), 1312)
+        for page in ("/", "/steps/", "/dashboard/"):
+            self.assertContains(self.client.get(page), 'data-active="1312"')
 
     def test_shortcut_download(self):
         self.client.logout()   # Safari isn't logged in when the app is on the home screen

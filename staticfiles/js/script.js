@@ -67,7 +67,12 @@ function showSteps(steps, goal) {
   const bar = document.getElementById('steps-progress');
   if (bar) bar.style.width = Math.min(100, Math.round(now / target * 100)) + '%';
   const kcal = document.getElementById('steps-kcal');
-  if (kcal) kcal.textContent = `About ${Math.round(now * kcal.dataset.perStep).toLocaleString()} kcal burned`;
+  if (kcal) {
+    const active = Number(kcal.dataset.active);   // from Apple Health
+    kcal.textContent = active
+      ? `🔥 ${active.toLocaleString()} kcal burned`
+      : `🔥 About ${Math.round(now * kcal.dataset.perStep).toLocaleString()} kcal burned`;
+  }
   document.dispatchEvent(new Event('pivo:steps'));
 }
 showSteps();

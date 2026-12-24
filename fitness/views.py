@@ -276,19 +276,24 @@ def questions(request: HttpRequest) -> HttpResponse:
         return redirect("profile")
     return render(request, "fitness/questions.html")
 
+def steps_context(user):
+    """Today's steps and the calories burned with them, for the steps cards."""
+    summary = DailySummary.objects.filter(user=user, date=timezone.localdate()).first()
+    return {
+        "steps_today": summary.steps if summary else 0,
+        "steps_goal": get_daily_goal(user).steps or 10000,
+        "kcal_per_step": burn.per_step(user),
+        "kcal_active": summary.active_calories if summary else 0,
+    }
+
 @login_required
 def index(request: HttpRequest) -> HttpResponse:
     Profile.objects.get_or_create(user=request.user)
     if not profile_complete(request.user):
         return redirect("questions")
 
-    today = timezone.localdate()
-    goal = get_daily_goal(request.user)
-    summary = DailySummary.objects.filter(user=request.user, date=today).first()
-
     return render(request, "fitness/index.html", {
-        "steps_today": summary.steps if summary else 0,
-        "steps_goal": goal.steps or 10000,
+        **steps_context(request.user),
         **health_sync.page_context(request),
     })
 
@@ -302,25 +307,15 @@ def meals(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def steps(request: HttpRequest) -> HttpResponse:
-    today = timezone.localdate()
-    goal = get_daily_goal(request.user)
-    summary = DailySummary.objects.filter(user=request.user, date=today).first()
-
     return render(request, "fitness/steps.html", {
-        "steps_today": summary.steps if summary else 0,
-        "steps_goal": goal.steps or 10000,
-        "kcal_per_step": burn.per_step(request.user),
+        **steps_context(request.user),
         **health_sync.page_context(request),
     })
 
 @login_required
 def dashboard(request: HttpRequest) -> HttpResponse:
-    goal = get_daily_goal(request.user)
-    summary = DailySummary.objects.filter(user=request.user, date=timezone.localdate()).first()
     return render(request, "fitness/dashboard.html", {
-        "steps_today": summary.steps if summary else 0,
-        "steps_goal": goal.steps or 10000,
-        "kcal_per_step": burn.per_step(request.user),
+        **steps_context(request.user),
     })
 
 @login_required

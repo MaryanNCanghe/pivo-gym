@@ -78,8 +78,10 @@ function showAverageWorkout(data) {
 function showBurned(data) {
   const el = id => document.getElementById(id);
   const steps = Math.round(Number(el("steps-count").dataset.steps) * el("steps-kcal").dataset.perStep);
-  el("burned-today").textContent = `${(data.burnedToday + steps).toLocaleString()} kcal`;
-  el("burned-month").textContent = `Workouts ${data.burnedToday.toLocaleString()} · Steps ${steps.toLocaleString()}`;
+  // Apple Health may already include the workouts and the steps, so never add them to it
+  const active = Number(el("steps-kcal").dataset.active);
+  el("burned-today").textContent = `${Math.max(active, data.burnedToday + steps).toLocaleString()} kcal`;
+  el("burned-month").textContent = active > data.burnedToday + steps ? "From Apple Health" : `Workouts ${data.burnedToday.toLocaleString()} · Steps ${steps.toLocaleString()}`;
 }
 
 async function loadMonthlyChart() {

@@ -2,7 +2,7 @@
 
     python tools/build_shortcut.py
 
-Pivo opens the shortcut with the user's key as input, and it sends today's steps.
+Pivo opens the shortcut with the user's key as input, and it sends today's steps and active calories.
 It keeps nothing on the phone: an earlier version stored the key in a file, which failed on
 iPhones without an iCloud Drive/Shortcuts folder.
 """
@@ -45,24 +45,37 @@ def field(kind, name, ref):
 
 key = add("gettext", WFTextActionText=text({"Type": "ExtensionInput"}))
 
-# Grouping by day merges iPhone and Apple Watch, which would otherwise count twice
-samples = add("filter.health.quantity", WFHKSampleFilteringGroupBy="Day", WFContentItemFilter={
-    "Value": {
-        "WFActionParameterFilterPrefix": 1,
-        "WFContentPredicateBoundedDate": False,
-        "WFActionParameterFilterTemplates": [
-            {"Property": "Type", "Operator": 4, "Bounded": True, "Removable": False,
-             "Values": {"Enumeration": {"Value": "Steps", "WFSerializationType": "WFStringSubstitutableState"}}},
-            {"Property": "Start Date", "Operator": 1002, "Bounded": True, "Removable": False,  # is today
-             "Values": {"Unit": 16, "Number": 1}},
-        ],
-    },
-    "WFSerializationType": "WFContentPredicateTableTemplate",
-})
-total = add("statistics", WFStatisticsOperation="Sum", Input=attachment(samples))
+def today_from_health(kind, **params):
+    # Grouping by day merges iPhone and Apple Watch, which would otherwise count twice
+    return add("filter.health.quantity", WFHKSampleFilteringGroupBy="Day", **params, WFContentItemFilter={
+        "Value": {
+            "WFActionParameterFilterPrefix": 1,
+            "WFContentPredicateBoundedDate": False,
+            "WFActionParameterFilterTemplates": [
+                {"Property": "Type", "Operator": 4, "Bounded": True, "Removable": False,
+                 "Values": {"Enumeration": {"Value": kind, "WFSerializationType": "WFStringSubstitutableState"}}},
+                {"Property": "Start Date", "Operator": 1002, "Bounded": True, "Removable": False,  # is today
+                 "Values": {"Unit": 16, "Number": 1}},
+            ],
+        },
+        "WFSerializationType": "WFContentPredicateTableTemplate",
+    })
+
+
+steps = add("statistics", WFStatisticsOperation="Sum", Input=attachment(today_from_health("Steps")))
+
+# Some iPhones have no calories, and then the steps must still arrive
+burned = today_from_health("Active Calories", WFHKSampleFilteringUnit="kcal")
+block = str(uuid.uuid4()).upper()
+add("conditional", GroupingIdentifier=block, WFControlFlowMode=0, WFCondition=100,  # has any value
+    WFInput={"Type": "Variable", "Variable": attachment(burned)})
+total = add("statistics", WFStatisticsOperation="Sum", Input=attachment(burned))
+calories = add("round", WFInput=attachment(total))
+add("conditional", GroupingIdentifier=block, WFControlFlowMode=2)
 
 reply = add("downloadurl", WFURL=SYNC_URL, WFHTTPMethod="POST", WFHTTPBodyType="JSON", ShowHeaders=False,
-            WFJSONValues={"Value": {"WFDictionaryFieldValueItems": [field(0, "key", key), field(3, "steps", total)]},
+            WFJSONValues={"Value": {"WFDictionaryFieldValueItems": [field(0, "key", key), field(3, "steps", steps),
+                                                                  field(0, "calories", calories)]},
                           "WFSerializationType": "WFDictionaryFieldValue"})
 add("notification", WFNotificationActionTitle="Pivo", WFNotificationActionBody=text(reply), WFNotificationActionSound=False)
 

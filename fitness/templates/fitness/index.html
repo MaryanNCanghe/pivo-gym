@@ -57,6 +57,7 @@
         <small class="text-muted-pivo">0</small>
         <small class="text-muted-pivo" id="steps-goal-end">10,000</small>
       </div>
+      <p id="steps-kcal" class="text-muted-pivo mt-2 mb-0" data-per-step="{{ kcal_per_step }}" data-active="{{ kcal_active }}"></p>
 
       {% include "fitness/_step-counter.html" %}
       <a class="steps-link" href="{% url 'steps' %}">Open Steps <span aria-hidden="true">›</span></a>

@@ -17,6 +17,7 @@ from .models import StepSyncKey, set_day_steps, update_today_summary
 from .timezones import parse_zone
 
 MAX_STEPS = 150_000
+MAX_CALORIES = 20_000
 
 # The shortcut's iCloud link, which opens straight in the Shortcuts app.
 # While empty, the signed file made by tools/build_shortcut.py is offered instead.
@@ -54,6 +55,15 @@ def parse_steps(value):
     if not 0 <= steps <= MAX_STEPS:
         raise ValueError
     return round(steps)
+
+
+def parse_calories(value):
+    """Active calories, or None: shortcuts from before calories, and phones without any, send none."""
+    try:
+        calories = parse_steps(value)
+    except ValueError:
+        return None
+    return calories if calories <= MAX_CALORIES else None
 
 
 @login_required
@@ -115,6 +125,11 @@ def sync_steps(request):
     with timezone.override(parse_zone(link.time_zone)):
         set_day_steps(link.user, steps, source="apple_health")
         summary = update_today_summary(link.user)
+        calories = parse_calories(data.get("calories"))
+        if calories:
+            summary.active_calories = calories
+            summary.save(update_fields=["active_calories"])
     link.last_synced = timezone.now()
     link.save(update_fields=["last_synced"])
-    return _reply(f"{summary.steps:,} steps today in Pivo")
+    burned = f" · {summary.active_calories:,} kcal burned" if summary.active_calories else ""
+    return _reply(f"{summary.steps:,} steps today in Pivo{burned}")

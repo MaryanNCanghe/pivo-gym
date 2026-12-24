@@ -64,6 +64,7 @@ class DailySummary(models.Model):
     carbs_g = models.FloatField(default=0)
     fat_g = models.FloatField(default=0)
     steps = models.PositiveIntegerField(default=0)
+    active_calories = models.PositiveIntegerField(default=0)   # burned, from Apple Health; 0 when unknown
 
     class Meta:
         unique_together = ("user", "date")
