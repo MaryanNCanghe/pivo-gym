@@ -214,7 +214,7 @@ scheduler such as cron-job.org that opens `https://pivo-gym.vercel.app/api/remin
 
 ### iPhone steps
 
-`tools/build_shortcut.py` rebuilds the "Pivo Steps" shortcut. It needs a Mac signed in to iCloud.
+`tools/build_shortcut.py` rebuilds the "PivoWalk" shortcut. It needs a Mac signed in to iCloud.
 
 ### Environment Variables
 

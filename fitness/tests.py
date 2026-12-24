@@ -179,7 +179,7 @@ class MealTests(PivoTestCase):
         self.assertContains(self.client.get("/steps/get-shortcut/"), "/steps/shortcut/")
         res = self.client.get("/steps/shortcut/")
         self.assertTrue(res.content.startswith(b"AEA1"))   # signed by Apple's tool
-        self.assertIn("Pivo Steps.shortcut", res["Content-Disposition"])
+        self.assertIn("PivoWalk.shortcut", res["Content-Disposition"])
 
     def test_step_formats(self):
         from .health_sync import parse_steps

@@ -22,16 +22,6 @@
   <p id="stepsLeft" class="text-muted-pivo"></p>
   <p id="steps-kcal" class="text-muted-pivo" data-per-step="{{ kcal_per_step }}"></p>
   {% include "fitness/_step-counter.html" %}
-  {% if steps_synced %}
-  <details class="steps-auto">
-    <summary>Update by itself every day</summary>
-    <ol>
-      <li>In Apple's Shortcuts app, open <strong>Automation</strong>, tap <strong>+</strong> and choose <strong>Time of Day</strong>.</li>
-      <li>Pick a time when you're usually on your phone, then <strong>Daily</strong> and <strong>Run Immediately</strong>.</li>
-      <li>Choose <strong>Pivo Steps</strong>.</li>
-    </ol>
-  </details>
-  {% endif %}
   <button type="button" id="stepsOff" class="steps-off" hidden>Turn off</button>
 </section>
 

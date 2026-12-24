@@ -21,7 +21,7 @@ MAX_STEPS = 150_000
 # The shortcut's iCloud link, which opens straight in the Shortcuts app.
 # While empty, the signed file made by tools/build_shortcut.py is offered instead.
 SHORTCUT_LINK = ""
-SHORTCUT_FILE = Path(__file__).parent / "shortcuts" / "pivo-steps.shortcut"
+SHORTCUT_FILE = Path(__file__).parent / "shortcuts" / "pivo-walk.bin"   # a signed .shortcut; files of that type kept vanishing from the folder
 
 
 def page_context(request):
@@ -86,7 +86,7 @@ def shortcut_page(request):
 def shortcut_file(request):
     # Shortcuts names it after the file, and Connect opens it by that name
     return HttpResponse(SHORTCUT_FILE.read_bytes(), content_type="application/octet-stream",
-                        headers={"Content-Disposition": 'attachment; filename="Pivo Steps.shortcut"'})
+                        headers={"Content-Disposition": 'attachment; filename="PivoWalk.shortcut"'})
 
 
 def _reply(text, status=200):

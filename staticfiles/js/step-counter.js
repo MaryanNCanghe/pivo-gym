@@ -6,8 +6,8 @@
 
   const KEY = "pivo_steps_connected";   // per device, like the sensor permission
   const STEP_KEY = "pivo_step_key";     // iPhone: only lets this phone send steps
-  const ADDED = "pivo_shortcut_added";  // iPhone: the first of the two taps is done
-  const TRIED = "pivo_connect_tried";   // iPhone: Connect was tapped, but no steps came yet
+  const ADDED = "pivo_walk_added";  // iPhone: the first of the two taps is done
+  const TRIED = "pivo_walk_tried";   // iPhone: Connect was tapped, but no steps came yet
   const UNSENT = "pivo_steps_unsent";
   const boxes = document.querySelectorAll("[data-step-counter]");
   const offBtn = document.getElementById("stepsOff");
@@ -16,7 +16,7 @@
 
   // ── iPhone ───────────────────────────────────────────────────
   function startIPhone() {
-    const RUN = "shortcuts://run-shortcut?name=Pivo%20Steps";
+    const RUN = "shortcuts://run-shortcut?name=PivoWalk";
     const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 
     // The home-screen app shows a downloaded file as a dead-end white page, so Pivo's own page opens in Safari
@@ -24,6 +24,8 @@
       const target = new URL(url, location.href);
       location.href = installed && target.origin === location.origin ? `x-safari-${target.href}` : target.href;
     }
+
+    const run = key => { location.href = `${RUN}&input=text&text=${encodeURIComponent(key)}`; };
 
     let away = false;   // the Shortcuts app was opened from here
 
@@ -37,16 +39,12 @@
       const status = box.querySelector("[data-status]");
       box.hidden = false;
 
-      if (box.dataset.synced) {
+      const key = localStorage.getItem(STEP_KEY);
+      if (box.dataset.synced && key) {
         main.textContent = "Update steps";
         status.textContent = `✓ ${box.dataset.synced}`;
         localStorage.removeItem(TRIED);
-        main.onclick = () => {
-          away = true;
-          const key = localStorage.getItem(STEP_KEY);
-          // The space tells the shortcut that this key is already saved
-          location.href = key ? `${RUN}&input=text&text=${encodeURIComponent(` ${key}`)}` : RUN;
-        };
+        main.onclick = () => { away = true; run(key); };
         return;
       }
       // Second tap: hands the key to the shortcut, which remembers it
@@ -57,7 +55,7 @@
           localStorage.setItem(STEP_KEY, key);
           localStorage.setItem(TRIED, "1");
           away = true;
-          location.href = `${RUN}&input=text&text=${encodeURIComponent(key)}`;
+          run(key);
         } catch {
           status.textContent = "Couldn't connect. Please try again.";
         }
@@ -68,8 +66,8 @@
         main.textContent = "Connect";
         main.onclick = connect;
         if (!localStorage.getItem(TRIED)) return;
-        // Help only when it didn't work. Downloading twice names it "Pivo Steps 2", which can't be found
-        status.textContent = "Not working? In Shortcuts, name it exactly: Pivo Steps";
+        // Help only when it didn't work. With two of the same name, the iPhone finds neither
+        status.textContent = "Not working? Keep only one PivoWalk in Shortcuts";
         box.querySelector("[data-help]").hidden = false;
       }
 

@@ -1,9 +1,10 @@
-"""Builds the "Pivo Steps" iPhone shortcut. Run on a Mac signed in to iCloud:
+"""Builds the "PivoWalk" iPhone shortcut. Run on a Mac signed in to iCloud:
 
     python tools/build_shortcut.py
 
-Pivo opens the shortcut with the user's key as input, and it sends today's steps. It then keeps
-the key in iCloud Drive/Shortcuts/pivo-key.txt, for automations, which run without input.
+Pivo opens the shortcut with the user's key as input, and it sends today's steps.
+It keeps nothing on the phone: an earlier version stored the key in a file, which failed on
+iPhones without an iCloud Drive/Shortcuts folder.
 """
 import plistlib
 import subprocess
@@ -12,8 +13,7 @@ import uuid
 from pathlib import Path
 
 SYNC_URL = "https://pivo-gym.vercel.app/api/steps/sync/"
-KEY_FILE = "pivo-key.txt"
-OUTPUT = Path(__file__).resolve().parent.parent / "fitness/shortcuts/pivo-steps.shortcut"
+OUTPUT = Path(__file__).resolve().parent.parent / "fitness/shortcuts/pivo-walk.bin"
 
 actions = []
 
@@ -43,35 +43,7 @@ def field(kind, name, ref):
     return {"WFItemType": kind, "WFKey": text(name), "WFValue": text(ref)}
 
 
-BEGINS_WITH, CONTAINS = 8, 99
-
-
-def when(ref, condition, value):
-    """Start an If on a text, and return its group for otherwise() and end()."""
-    group = str(uuid.uuid4()).upper()
-    add("conditional", GroupingIdentifier=group, WFControlFlowMode=0, WFCondition=condition,
-        WFInput={"Type": "Variable", "Variable": attachment(ref)}, WFConditionalActionString=value)
-    return group
-
-
-def otherwise(group):
-    add("conditional", GroupingIdentifier=group, WFControlFlowMode=1)
-
-
-def end(group):
-    add("conditional", GroupingIdentifier=group, WFControlFlowMode=2)
-
-
-# Use the key Pivo sends. Only runs without one, such as an automation, need the file
-given = add("gettext", WFTextActionText=text({"Type": "ExtensionInput"}))
-has_key = when(given, CONTAINS, "pivo_")
-add("setvariable", WFVariableName="Key", WFInput=attachment(given))
-otherwise(has_key)
-saved = add("documentpicker.open", WFShowFilePicker=False, WFGetFilePath=KEY_FILE, WFFileErrorIfNotFound=False)
-stored = add("detect.text", WFInput=attachment(saved))
-add("setvariable", WFVariableName="Key", WFInput=attachment(stored))
-end(has_key)
-key = {"Type": "Variable", "VariableName": "Key"}
+key = add("gettext", WFTextActionText=text({"Type": "ExtensionInput"}))
 
 # Grouping by day merges iPhone and Apple Watch, which would otherwise count twice
 samples = add("filter.health.quantity", WFHKSampleFilteringGroupBy="Day", WFContentItemFilter={
@@ -94,13 +66,6 @@ reply = add("downloadurl", WFURL=SYNC_URL, WFHTTPMethod="POST", WFHTTPBodyType="
                           "WFSerializationType": "WFDictionaryFieldValue"})
 add("notification", WFNotificationActionTitle="Pivo", WFNotificationActionBody=text(reply), WFNotificationActionSound=False)
 
-# Last, because it fails when iCloud Drive is off or has no Shortcuts folder yet; the steps are sent by then.
-# "Update steps" puts a space before the key, so only Connect saves it
-connecting = when(given, BEGINS_WITH, "pivo_")
-add("documentpicker.save", WFInput=attachment(given), WFAskWhereToSave=False,
-    WFFileDestinationPath=KEY_FILE, WFSaveFileOverwrite=True)
-end(connecting)
-
 workflow = {
     "WFWorkflowActions": actions,
     "WFWorkflowClientVersion": "2700.0.4",
@@ -117,7 +82,9 @@ workflow = {
 if __name__ == "__main__":
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
-        draft = Path(folder) / "Pivo Steps.shortcut"
+        draft = Path(folder) / "PivoWalk.shortcut"
+        signed = Path(folder) / "signed.shortcut"
         draft.write_bytes(plistlib.dumps(workflow, fmt=plistlib.FMT_BINARY))
-        subprocess.run(["shortcuts", "sign", "--mode", "anyone", "--input", draft, "--output", OUTPUT], check=True)
+        subprocess.run(["shortcuts", "sign", "--mode", "anyone", "--input", draft, "--output", signed], check=True)
+        OUTPUT.write_bytes(signed.read_bytes())
     print(f"Wrote {OUTPUT}")
