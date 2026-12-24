@@ -1,0 +1,50 @@
+/* Group chats: the list on the Community page, and the chat itself */
+.group-list { list-style: none; margin: 0; padding: 0; }
+.group-row { display: flex; align-items: center; gap: .6rem; padding: .7rem 0; border-top: 1px solid var(--border); }
+.group-row:first-child { border-top: 0; }
+.group-open { flex: 1; min-width: 0; color: var(--pebble); text-decoration: none; }
+.group-open strong { display: block; color: var(--olive); overflow-wrap: anywhere; }
+.group-open small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.group-unread { flex: none; min-width: 24px; padding: 0 7px; border-radius: 999px; background: var(--olive); color: #fff; font-size: .78rem; font-weight: 800; line-height: 24px; text-align: center; }
+.group-join { flex: none; min-width: 72px; min-height: 38px; padding: .4rem .9rem; border-radius: 999px; font-size: .82rem; text-align: center; box-shadow: none; text-decoration: none; }
+.group-none { padding: .5rem 0; color: var(--muted); font-size: .9rem; }
+.group-search { margin-bottom: .4rem; font-size: 1rem; }
+.group-new { display: grid; gap: .6rem; margin-bottom: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 14px; background: var(--ivory); }
+.group-new[hidden], .group-search[hidden] { display: none; }
+.group-new input { font-size: 1rem; }
+.group-new small { color: #b3261e; }
+.group-new small:empty { display: none; }
+.group-link { border: 0; background: none; color: var(--olive); font-weight: 700; font-size: .88rem; min-height: 40px; padding: 0 .4rem; }
+
+main > .section:has(> .group-page) { padding: 1rem; }
+.group-page { display: flex; flex-direction: column; min-height: calc(100dvh - 230px); }
+.group-top { display: flex; align-items: center; gap: .5rem; }
+.group-back { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -.5rem; font-size: 2rem; line-height: 1; color: var(--olive); text-decoration: none; }
+.group-title { flex: 1; min-width: 0; }
+.group-title h1 { margin: 0; font-size: 1.2rem; font-weight: 800; color: var(--pebble); overflow-wrap: anywhere; }
+.group-title small, .group-about { color: var(--muted); }
+.group-about { margin: .25rem 0 0; font-size: .9rem; overflow-wrap: anywhere; }
+.group-older { align-self: center; }
+.group-messages { display: flex; flex-direction: column; gap: .5rem; margin-top: auto; padding: 1rem 0; }
+.group-day { align-self: center; margin: .4rem 0; font-size: .75rem; font-weight: 700; color: var(--muted); }
+.group-msg { display: flex; align-items: flex-end; gap: .5rem; max-width: 85%; }
+.group-msg.mine { align-self: flex-end; }
+.group-face { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: var(--olive); color: #fff; font-size: .8rem; font-weight: 800; }
+.group-face img { width: 100%; height: 100%; object-fit: cover; }
+.group-bubble { min-width: 0; padding: .5rem .8rem; border-radius: 18px 18px 18px 5px; background: var(--oat); color: var(--ink); }
+.group-bubble strong { display: block; font-size: .78rem; color: var(--olive); }
+.group-bubble p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.group-bubble small { font-size: .7rem; color: var(--muted); }
+.mine .group-bubble { border-radius: 18px 18px 5px 18px; background: #c2185b; color: #fff; }
+.mine .group-bubble small { color: #ffe3f0; }
+.group-delete { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; }
+.group-empty { margin: auto; padding: 2rem 0; text-align: center; color: var(--muted); }
+.group-form { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; padding: .6rem 0; background: #fff; }
+.group-form textarea { flex: 1; min-width: 0; min-height: 44px; padding: .6rem 1rem; border: 1px solid var(--border); border-radius: 22px; resize: none; background: var(--ivory); color: var(--ink); font: inherit; font-size: 16px; line-height: 1.35; }
+.group-form textarea:focus { outline: 2px solid var(--olive); outline-offset: -1px; }
+.group-form button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--olive); color: #fff; }
+.group-form small { flex-basis: 100%; color: #b3261e; }
+.group-form small:empty { display: none; }
+@media (max-width: 767px) {
+  .group-form { bottom: 60px; }   /* above the bottom menu */
+}

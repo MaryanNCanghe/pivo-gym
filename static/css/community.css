@@ -449,7 +449,7 @@
   main > .section:has(> #challengeBoard) { padding: 0; background: none; border: 0; box-shadow: none; }
   .comm-header { padding: 0 .25rem; margin-bottom: 1rem; }
 
-  #challengeBoard { padding: 1.1rem; margin-bottom: 1.25rem; }
+  #challengeBoard, #groupBoard { padding: 1.1rem; margin-bottom: 1.25rem; }
   .challenge-head { margin-bottom: 1rem; }
   .challenge-head .card-title { font-size: 1.1rem; }
   .challenge-new-word { display: none; }

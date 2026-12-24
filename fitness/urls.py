@@ -1,6 +1,6 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
-from . import cycle_views, health_sync, reminders, views, visits
+from . import cycle_views, groups, health_sync, reminders, views, visits
 
 urlpatterns = [
     path("", views.index, name="index"),
@@ -102,6 +102,12 @@ path("api/dashboard/month/", views.api_dashboard_month),
     path("api/cycle/settings/", cycle_views.api_cycle_settings, name="api_cycle_settings"),
 
     path("community/", views.community, name="community"),
+    path("community/groups/<str:tag>/", groups.group_page, name="group"),
+    path("api/groups/", groups.groups, name="api_groups"),
+    path("api/groups/<int:pk>/join/", groups.join, name="join_group"),
+    path("api/groups/<int:pk>/delete/", groups.delete_group, name="delete_group"),
+    path("api/groups/<int:pk>/messages/", groups.messages, name="group_messages"),
+    path("api/groups/messages/<int:pk>/delete/", groups.delete_message, name="delete_group_message"),
     path("api/posts/", views.api_posts, name="api_posts"),
     path("api/posts/<int:pk>/like/", views.api_post_like, name="api_post_like"),
     path("api/posts/<int:pk>/delete/", views.api_post_delete, name="api_post_delete"),

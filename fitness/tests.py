@@ -11,7 +11,7 @@ from django.utils import timezone
 from . import foods
 from .cycle import analyse, usable_lengths
 from .models import (
-    WorkoutSession, Challenge, Comment, CustomExercise, CycleDay, DailySummary, MealEntry, Notification, Post,
+    WorkoutSession, ChatGroup, GroupMessage, Challenge, Comment, CustomExercise, CycleDay, DailySummary, MealEntry, Notification, Post,
     Profile, Recipe, Reminder, Workout,
 )
 
@@ -327,6 +327,63 @@ class CommunityTests(PivoTestCase):
 
     def test_bad_page_number(self):
         self.assertEqual(self.client.get("/api/posts/?page=x").status_code, 200)
+
+
+class GroupChatTests(PivoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.ann = User.objects.create_user("ann", password="pass12345")
+        self.assertEqual(self.post_json("/api/groups/", {"tag": "#Morning Run", "description": "6 am"}).json()["tag"], "morningrun")
+        self.group = ChatGroup.objects.get()
+        self.url = f"/api/groups/{self.group.pk}"
+
+    def listed(self):
+        return self.client.get("/api/groups/").json()["groups"]
+
+    def test_open_join_and_chat(self):
+        first = self.post_json(f"{self.url}/messages/", {"text": " Hello "}).json()["message"]
+        self.client.force_login(self.ann)
+        self.assertEqual(self.client.get(f"{self.url}/messages/").status_code, 403)   # members only
+        self.assertEqual(self.post_json(f"{self.url}/messages/", {"text": "x"}).status_code, 403)
+        self.assertNotContains(self.client.get("/community/groups/morningrun/"), "groupMessages")
+        self.post_json(f"{self.url}/join/", {"join": True})
+        self.assertEqual((self.listed()[0]["members"], self.listed()[0]["unread"]), (2, 0))
+        messages = self.client.get(f"{self.url}/messages/").json()["messages"]
+        self.assertEqual([(m["text"], m["can_delete"]) for m in messages], [("Hello", False)])
+        mine = self.post_json(f"{self.url}/messages/", {"text": "Hi!"}).json()["message"]
+        self.assertEqual(self.client.post(f"/api/groups/messages/{first['id']}/delete/").status_code, 403)
+
+        self.client.force_login(self.user)
+        self.assertEqual(self.listed()[0]["unread"], 1)
+        new = self.client.get(f"{self.url}/messages/?after={first['id']}").json()["messages"]
+        self.assertEqual([m["text"] for m in new], ["Hi!"])
+        self.assertEqual(self.listed()[0]["unread"], 0)
+        self.assertEqual(self.client.post(f"/api/groups/messages/{mine['id']}/delete/").status_code, 200)   # opened the group
+
+    def test_leave_and_delete(self):
+        self.client.force_login(self.ann)
+        self.post_json(f"{self.url}/join/", {"join": True})
+        self.post_json(f"{self.url}/join/", {"join": False})
+        self.assertFalse(self.listed()[0]["joined"])
+        self.assertEqual(self.client.post(f"{self.url}/delete/").status_code, 404)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post(f"{self.url}/delete/").status_code, 200)
+        self.assertEqual(self.listed(), [])
+
+    def test_bad_input(self):
+        for tag in ("", "#", "a", "x" * 31, "no/slash", "<b>", None, ["a"]):
+            self.assertEqual(self.post_json("/api/groups/", {"tag": tag}).status_code, 400, tag)
+        self.assertEqual(self.post_json("/api/groups/", {"tag": "MORNINGRUN"}).status_code, 409)
+        for text in ("", "  ", "x" * 1001):
+            self.assertEqual(self.post_json(f"{self.url}/messages/", {"text": text}).status_code, 400)
+        self.assertEqual(self.client.get(f"{self.url}/messages/?before=x&after=9e9").status_code, 200)
+
+    def test_older_messages(self):
+        GroupMessage.objects.bulk_create(GroupMessage(group=self.group, user=self.user, text=str(i)) for i in range(60))
+        page = self.client.get(f"{self.url}/messages/").json()
+        self.assertEqual((page["messages"][0]["text"], page["messages"][-1]["text"], page["more"]), ("10", "59", True))
+        older = self.client.get(f"{self.url}/messages/?before={page['messages'][0]['id']}").json()
+        self.assertEqual((len(older["messages"]), older["more"]), (10, False))
 
 
 def days(start, count):

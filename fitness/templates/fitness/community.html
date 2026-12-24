@@ -5,7 +5,9 @@
 
 {% block head %}
 <link rel="stylesheet" href="{% static 'css/community.css' %}">
+<link rel="stylesheet" href="{% static 'css/groups.css' %}">
 <script src="{% static 'js/community.js' %}" defer></script>
+<script src="{% static 'js/groups.js' %}" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -13,6 +15,23 @@
 <div class="comm-header">
   <h1 class="card-title">Community</h1>
   <p class="text-muted-pivo">Share your fitness journey with others</p>
+</div>
+
+<!-- Group chats -->
+<div class="section" id="groupBoard">
+  <div class="challenge-head">
+    <h3 class="card-title">Group chats</h3>
+    <button type="button" id="groupNewBtn" class="btn-primary-min challenge-new-btn" aria-label="New group" aria-expanded="false" aria-controls="groupNew">＋ New<span class="challenge-new-word"> Group</span></button>
+  </div>
+  <form id="groupNew" class="group-new" hidden>
+    <input name="tag" class="form-control" maxlength="40" placeholder="#morningrun" aria-label="Tag" autocapitalize="none" autocomplete="off" required>
+    <input name="description" class="form-control" maxlength="140" placeholder="What is it about? (optional)" aria-label="What is it about?">
+    <small id="groupNewError" role="alert"></small>
+    <button type="submit" class="btn-primary-min">Open group</button>
+  </form>
+  <input id="groupSearch" type="search" class="form-control group-search" placeholder="Search #tags" aria-label="Search tags" autocapitalize="none" autocomplete="off" hidden>
+  <ul id="groupList" class="group-list"></ul>
+  <button type="button" id="groupAll" class="group-link" hidden>Show all groups</button>
 </div>
 
 <!-- Challenge Board -->

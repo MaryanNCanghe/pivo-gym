@@ -423,3 +423,34 @@ class PushSubscription(models.Model):
 class PushKey(models.Model):
     """The key that identifies this server to push services. One row, created automatically."""
     private_pem = models.TextField()
+
+
+class ChatGroup(models.Model):
+    """A group chat that any user can open and others can join, known by its #tag."""
+    tag = models.CharField(max_length=30, unique=True)   # lowercase, without the #
+    description = models.CharField(max_length=140, blank=True)
+    # The group goes on when its creator deletes their account
+    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="created_groups")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"#{self.tag}"
+
+
+class GroupMember(models.Model):
+    group = models.ForeignKey(ChatGroup, on_delete=models.CASCADE, related_name="members")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="group_memberships")
+    last_read = models.PositiveBigIntegerField(default=0)   # id of the newest message seen
+
+    class Meta:
+        unique_together = ("group", "user")
+
+
+class GroupMessage(models.Model):
+    group = models.ForeignKey(ChatGroup, on_delete=models.CASCADE, related_name="messages")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="group_messages")
+    text = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
