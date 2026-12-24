@@ -150,7 +150,7 @@
 
 .vid-player {
   width: 100%;
-  max-width: min(960px, calc((100vh - 190px) * 16 / 9));
+  max-width: min(960px, calc((100vh - 300px) * 16 / 9));
   min-width: min(100%, 320px);
   margin: auto;
   background: #fff;
@@ -167,3 +167,16 @@
 .vid-player-foot p { margin: 0; font-size: .88rem; color: var(--muted); }
 .vid-player-nav { display: flex; gap: .5rem; }
 .vid-player-nav button { padding: .55rem 1.1rem; }
+
+/* Workout count in the player */
+.vid-workout { width: 100%; text-align: center; }
+.vid-workout[hidden] { display: none; }
+.vid-workout button { width: 100%; min-height: 48px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vid-workout button.running { background: var(--pebble); border-color: var(--pebble); }
+.vid-workout small { display: block; min-height: 1.4em; margin-top: .3rem; color: var(--muted); }
+.vid-toast {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 2100;
+  width: max-content; max-width: 90vw; padding: .7rem 1.2rem; border-radius: 999px;
+  background: var(--ink); color: #fff; font-size: .9rem; font-weight: 600; text-align: center;
+}
+.vid-toast[hidden] { display: none; }

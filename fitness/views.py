@@ -756,19 +756,26 @@ def api_delete_workout(request, id):
 @require_POST
 def api_log_session(request):
     today = timezone.localdate()
-    duration_minutes = 0
+    duration_minutes, session = 0, None
     try:
         payload = _json_object(request)
-        duration_minutes = int(payload.get('duration_minutes', 0))
+        duration_minutes = min(max(int(payload.get('duration_minutes', 0)), 0), 24 * 60)
+        # A video workout is saved at 15 minutes, then updated while the user keeps going
+        if payload.get('session'):
+            session = WorkoutSession.objects.filter(user=request.user, pk=int(payload['session'])).first()
     except Exception:
         pass
 
-    WorkoutSession.objects.create(
-        user=request.user,
-        date=today,
-        name="Workout session",
-        duration_minutes=duration_minutes,
-    )
+    if session:
+        session.duration_minutes = max(session.duration_minutes, duration_minutes)
+        session.save(update_fields=["duration_minutes"])
+    else:
+        session = WorkoutSession.objects.create(
+            user=request.user,
+            date=today,
+            name="Workout session",
+            duration_minutes=duration_minutes,
+        )
 
     start = today - timedelta(days=6)
     sessions_achieved = WorkoutSession.objects.filter(
@@ -777,7 +784,7 @@ def api_log_session(request):
         date__lte=today,
     ).count()
 
-    return JsonResponse({"ok": True, "daysAchieved": sessions_achieved})
+    return JsonResponse({"ok": True, "daysAchieved": sessions_achieved, "session": session.pk})
 
 
 

@@ -145,7 +145,7 @@ class MealTests(PivoTestCase):
         key = self.client.post("/api/steps/key/").json()["key"]
         self.post_json("/steps/add/", {"steps": 1000})
         self.assertContains(self.sync(key, 5432.4), "5,432 steps")   # the higher total, not the sum
-        self.assertContains(self.sync(key, 6000), "6,000 steps")     # replaces the earlier total
+        self.assertContains(self.sync(f" {key}", 6000), "6,000 steps")     # replaces the earlier total
         self.assertEqual(self.post_json("/steps/add/", {"add": 20}).json()["steps"], 6000)
         self.assertEqual(self.sync(key, "").status_code, 400)
         self.assertEqual(self.sync("wrong", 9000).status_code, 403)
@@ -234,6 +234,16 @@ class WorkoutTests(PivoTestCase):
             WorkoutSession.objects.create(user=self.user, date=today - timedelta(days=days_ago), duration_minutes=minutes)
         data = self.client.get("/api/dashboard/month/").json()
         self.assertEqual([data[k] for k in ("avgPerSession", "avgPerDay", "sessions", "workoutDays")], [40, 60, 4, 3])
+
+    def test_video_workout_is_one_growing_session(self):
+        first = self.post_json("/api/workouts/log-session/", {"duration_minutes": 15}).json()["session"]
+        again = self.post_json("/api/workouts/log-session/", {"duration_minutes": 32, "session": first}).json()
+        self.assertEqual((again["session"], again["daysAchieved"]), (first, 1))
+        self.assertEqual(WorkoutSession.objects.get().duration_minutes, 32)
+        theirs = WorkoutSession.objects.create(user=User.objects.create_user("other"), duration_minutes=5)
+        self.post_json("/api/workouts/log-session/", {"duration_minutes": 20, "session": theirs.pk})
+        theirs.refresh_from_db()
+        self.assertEqual(theirs.duration_minutes, 5)
 
     def test_seed_and_search(self):
         call_command("seed_exercises", verbosity=0)

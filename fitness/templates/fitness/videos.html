@@ -41,14 +41,21 @@
     <div class="vid-frame" id="vidFrame"></div>
     <div class="vid-player-foot">
       <p id="vidModalMeta"></p>
+      <div class="vid-workout">
+        <button type="button" id="vidWorkout" class="btn-primary-min">Start workout</button>
+        <small id="vidWorkoutNote"></small>
+      </div>
       <div class="vid-player-nav">
         <button type="button" id="vidPrev" class="btn-outline-min">‹ Previous</button>
-        <button type="button" id="vidNext" class="btn-primary-min">Next ›</button>
+        <button type="button" id="vidNext" class="btn-outline-min">Next ›</button>
       </div>
     </div>
   </div>
 </div>
 
+<div id="vidToast" class="vid-toast" role="status" hidden></div>
+
+<script src="{% static 'js/video-workout.js' %}"></script>
 <script>
 const VIDEOS = [
   // ── Full Body ──────────────────────────────────────────────────
@@ -104,6 +111,9 @@ const VIDEOS = [
   { id:"nUVAw6ot2ZA", cat:"full-workout", title:"45 Min Full Body Strong Challenge", sub:"Full session · Strength challenge follow-along", level:"Intermediate", duration:"45 min" },
 ];
 
+// Demonstrations to learn from, not workouts to do along with: no "Start workout"
+const isTutorial = v => v.cat === "machines";
+
 const levelColor = { Beginner:"#4caf50", Intermediate:"#ff9800", "All levels":"#9c27b0" };
 
 let shown = VIDEOS;   // videos in the selected category
@@ -145,7 +155,8 @@ function playVideo(index) {
   frame.allow = "autoplay; encrypted-media; fullscreen; gyroscope; picture-in-picture";
   frame.allowFullscreen = true;
   frame.title = v.title;
-  frame.src = `https://www.youtube-nocookie.com/embed/${v.id}?rel=0&playsinline=1&autoplay=1`;
+  frame.src = `https://www.youtube-nocookie.com/embed/${v.id}?rel=0&playsinline=1&autoplay=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+  VideoWorkout.video(frame, !isTutorial(v));   // before the old video goes away
   byId("vidFrame").replaceChildren(frame);
 }
 
@@ -160,6 +171,7 @@ function openPlayer(index) {
 
 function hidePlayer() {
   if (byId("vidModal").hidden) return;
+  VideoWorkout.finish();
   byId("vidFrame").replaceChildren();
   byId("vidModal").hidden = true;
   document.body.style.overflow = "";
