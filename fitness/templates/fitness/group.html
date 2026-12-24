@@ -20,6 +20,7 @@
     <button type="button" id="groupLeave" class="group-link" hidden></button>
   </header>
   {% if group.description %}<p class="group-about">{{ group.description }}</p>{% endif %}
+  <a class="group-posts" href="{% url 'community' %}?tag={{ group.tag|urlencode }}">See posts about #{{ group.tag }} ›</a>
 
   {% if info.joined %}
   <button type="button" id="groupOlder" class="group-link group-older" hidden>Show older messages</button>

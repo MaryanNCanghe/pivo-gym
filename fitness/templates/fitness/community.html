@@ -12,13 +12,21 @@
 
 {% block body %}
 
+{% if topic %}
+<header class="group-top topic-head">
+  <a href="{% url 'community' %}" class="group-back" aria-label="Back to Community">‹</a>
+  <div class="group-title"><h1>#{{ topic }}</h1><small>Posts about this topic</small></div>
+  {% if topic_group %}<a href="{% url 'group' topic_group.tag %}" class="btn-primary-min group-join">Group chat</a>{% endif %}
+</header>
+{% else %}
 <div class="comm-header">
   <h1 class="card-title">Community</h1>
   <p class="text-muted-pivo">Share your fitness journey with others</p>
 </div>
+{% endif %}
 
 <!-- Group chats -->
-<div class="section" id="groupBoard">
+<div class="section" id="groupBoard"{% if topic %} hidden{% endif %}>
   <div class="challenge-head">
     <h3 class="card-title">Group chats</h3>
     <button type="button" id="groupNewBtn" class="btn-primary-min challenge-new-btn" aria-label="New group" aria-expanded="false" aria-controls="groupNew">＋ New<span class="challenge-new-word"> Group</span></button>
@@ -35,7 +43,7 @@
 </div>
 
 <!-- Challenge Board -->
-<div class="section" id="challengeBoard">
+<div class="section" id="challengeBoard"{% if topic %} hidden{% endif %}>
   <div class="challenge-head">
     <h3 class="card-title">Weekly Challenges</h3>
     <button type="button" class="btn-primary-min challenge-new-btn" aria-label="New challenge" onclick="document.getElementById('challengeForm').hidden=!document.getElementById('challengeForm').hidden">＋ New<span class="challenge-new-word"> Challenge</span></button>
@@ -61,11 +69,17 @@
   </nav>
 </div>
 
+{% if topics %}
+<nav class="topic-bar" aria-label="Topics">
+  {% for tag, posts in topics %}<a href="{% url 'community' %}?tag={{ tag|urlencode }}">#{{ tag }} <small>{{ posts }}</small></a>{% endfor %}
+</nav>
+{% endif %}
+
 <!-- Create post -->
 <div class="section comm-compose">
   <div class="comm-compose-top">
     <div id="composeAvatar" class="comm-avatar"></div>
-    <textarea id="postContent" class="comm-textarea" placeholder="What's on your mind?" rows="2"></textarea>
+    <textarea id="postContent" class="comm-textarea" placeholder="What's on your mind? Add a #topic" rows="2"{% if topic %} data-topic="{{ topic }}"{% endif %}></textarea>
   </div>
 
   <div id="imagePreviewWrap" hidden>
@@ -111,7 +125,7 @@
 </div>
 
 <div id="feedEmpty" class="comm-empty" hidden>
-  <p>No posts yet. Be the first to share something!</p>
+  <p>{% if topic %}No posts about #{{ topic }} yet. Write the first one!{% else %}No posts yet. Be the first to share something!{% endif %}</p>
 </div>
 
 {% endblock %}

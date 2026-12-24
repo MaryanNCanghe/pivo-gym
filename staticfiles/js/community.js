@@ -15,6 +15,25 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentPage = 1;
   let loading = false;
 
+  // ── Topics: a #tag in a post opens the posts about it ───────────
+  const topic = postContent.dataset.topic || "";
+  const startText = topic ? `#${topic} ` : "";   // a new post here belongs to the topic
+  postContent.value = startText;
+
+  function showText(box, text) {
+    let end = 0;
+    for (const m of text.matchAll(/(^|[^\p{L}\p{N}_&/#])(#([\p{L}\p{N}_]{2,30}))(?![\p{L}\p{N}_])/gu)) {
+      const start = m.index + m[1].length;
+      const link = document.createElement("a");
+      link.className = "comm-topic";
+      link.href = `/community/?tag=${encodeURIComponent(m[3].toLowerCase())}`;
+      link.textContent = m[2];
+      box.append(text.slice(end, start), link);
+      end = start + m[2].length;
+    }
+    box.append(text.slice(end));
+  }
+
   // ── Avatar color from username ──────────────────────────────────
   function avatarColor(name) {
     const palette = ["#e91e8c", "#c2185b", "#9c27b0", "#f48fb1", "#ab47bc"];
@@ -83,7 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
   postSubmitBtn.addEventListener("click", async () => {
     const content = postContent.value.trim();
     const file = postImageInput.files[0];
-    if (!content && !file) return;
+    if ((!content || content === startText.trim()) && !file) return;
 
     postSubmitBtn.disabled = true;
     postSubmitBtn.textContent = "Posting…";
@@ -100,7 +119,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "Failed");
-      postContent.value = "";
+      postContent.value = startText;
       postImageInput.value = "";
       imagePreviewImg.src = "";
       imagePreviewWrap.hidden = true;
@@ -181,7 +200,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (post.content) {
       const p = document.createElement("div");
       p.className = "comm-post-content";
-      p.textContent = post.content;
+      showText(p, post.content);
       card.appendChild(p);
     }
 
@@ -423,7 +442,7 @@ document.addEventListener("DOMContentLoaded", () => {
     feed.appendChild(spinner);
 
     try {
-      const res = await fetch(`/api/posts/?page=${page}`);
+      const res = await fetch(`/api/posts/?page=${page}&tag=${encodeURIComponent(topic)}`);
       const data = await res.json();
       spinner.remove();
 
@@ -477,8 +496,8 @@ document.addEventListener("DOMContentLoaded", () => {
       // Content text
       if (post.content) {
         const p = document.createElement("div");
-        p.style.cssText = "margin:.6rem 0;font-size:.95rem;";
-        p.textContent = post.content;
+        p.style.cssText = "margin:.6rem 0;font-size:.95rem;white-space:pre-wrap;overflow-wrap:anywhere;";
+        showText(p, post.content);
         content.appendChild(p);
       }
 

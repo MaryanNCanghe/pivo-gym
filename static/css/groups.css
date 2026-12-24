@@ -48,3 +48,11 @@ main > .section:has(> .group-page) { padding: 1rem; }
 @media (max-width: 767px) {
   .group-form { bottom: 60px; }   /* above the bottom menu */
 }
+
+/* Topics: the #tags in posts */
+.topic-bar { display: flex; gap: .5rem; margin-bottom: 1rem; padding-bottom: .25rem; overflow-x: auto; scrollbar-width: none; }
+.topic-bar a { flex: none; padding: .5rem .9rem; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: #c2185b; font-size: .88rem; font-weight: 700; text-decoration: none; }
+.topic-bar small { color: var(--muted); }
+.topic-head { margin-bottom: 1rem; }
+.comm-topic, .group-posts { color: #c2185b; font-weight: 700; text-decoration: none; }
+.group-posts { padding: .5rem 0; font-size: .88rem; }

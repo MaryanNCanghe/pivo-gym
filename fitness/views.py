@@ -20,12 +20,12 @@ from django.utils import timezone
 from django.utils.timezone import localdate
 from django.views.decorators.http import require_GET, require_POST
 
-from . import burn, foods, health_sync, reminders
+from . import burn, foods, health_sync, reminders, topics
 from .utils import get_daily_goal, profile_complete
 from .models import (
     MealEntry, DailyGoal, DailySummary, set_day_steps, update_today_summary,
     WorkoutSession, Workout, WorkoutExercise, ExerciseSet, Post, Comment,
-    Notification, Challenge, ChallengeParticipant,
+    Notification, Challenge, ChallengeParticipant, ChatGroup,
 )
 
 def _number(value, default=0, cast=float, maximum=1_000_000):
@@ -1083,7 +1083,12 @@ def _serialize_post(post, current_user):
 
 @login_required
 def community(request):
-    return render(request, 'fitness/community.html')
+    topic = request.GET.get('tag', '').lstrip('#').lower()
+    return render(request, 'fitness/community.html', {
+        'topic': topic,
+        'topic_group': ChatGroup.objects.filter(tag=topic).first() if topic else None,
+        'topics': [] if topic else topics.popular(),
+    })
 
 @login_required
 def api_posts(request):
@@ -1099,6 +1104,8 @@ def api_posts(request):
     limit = 10
     offset = (page - 1) * limit
     qs = Post.objects.select_related('user', 'user__profile').prefetch_related('likes', 'comments')
+    if tag := request.GET.get('tag'):
+        qs = topics.about(qs, tag)
     total = qs.count()
     posts = qs[offset:offset + limit]
     return JsonResponse({

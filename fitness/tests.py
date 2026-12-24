@@ -325,6 +325,19 @@ class CommunityTests(PivoTestCase):
         for parent in (elsewhere.pk, 99999, "x", [1]):
             self.assertEqual(self.post_json(url, {"content": "No", "parent": parent}).status_code, 404)
 
+    def test_topics(self):
+        for text in ("Loved it #Yoga", "#yoga and #yoga again #run", "#yogamat only", "a&#yoga b/#yoga ##yoga", "none"):
+            Post.objects.create(user=self.user, content=text)
+        found = lambda tag: [p["content"][:9] for p in self.client.get("/api/posts/", {"tag": tag}).json()["posts"]]
+        self.assertEqual(found("yoga"), ["#yoga and", "Loved it "])
+        self.assertEqual((found("YOGA"), found("yo"), found(".*"), found("(")), (found("yoga"), [], [], []))
+        page = self.client.get("/community/")
+        self.assertEqual(page.context["topics"], [("yoga", 2), ("run", 1), ("yogamat", 1)])
+        self.assertNotContains(self.client.get("/community/?tag=yoga"), "Group chat</a>")
+        ChatGroup.objects.create(tag="yoga", creator=self.user)
+        self.assertContains(self.client.get("/community/?tag=%23Yoga"), "/community/groups/yoga/")
+        self.assertNotContains(self.client.get("/community/?tag=<script>x"), "<script>x")
+
     def test_bad_page_number(self):
         self.assertEqual(self.client.get("/api/posts/?page=x").status_code, 200)
 
