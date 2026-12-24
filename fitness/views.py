@@ -32,7 +32,7 @@ except ImportError:
     google_genai = None
     genai_types = None
 
-from . import foods, health_sync, reminders
+from . import burn, foods, health_sync, reminders
 from .utils import get_daily_goal, profile_complete
 from .models import (
     MealEntry, DailyGoal, DailySummary, set_day_steps, update_today_summary,
@@ -174,10 +174,12 @@ def delete_progress_photo(request: HttpRequest, pk: int) -> HttpResponse:
 def recipes(request: HttpRequest) -> HttpResponse:
     from .models import Recipe
     default_recipes = Recipe.objects.filter(is_default=True)
-    user_recipes = Recipe.objects.filter(user=request.user)
+    saved = set(request.user.saved_recipes.values_list("pk", flat=True))
+    user_recipes = Recipe.objects.filter(Q(user=request.user) | Q(pk__in=saved))
     return render(request, "fitness/recipes.html", {
         "default_recipes": default_recipes,
         "user_recipes": user_recipes,
+        "saved": saved,
         # Coming from the Recipes Book link: the user's own recipes go on top
         "book_first": "book" in request.GET,
     })
@@ -218,6 +220,8 @@ def add_recipe(request: HttpRequest) -> HttpResponse:
 @require_POST
 def delete_recipe(request: HttpRequest, pk: int) -> HttpResponse:
     from .models import Recipe
+    # A built-in recipe only leaves the user's book
+    request.user.saved_recipes.remove(pk)
     try:
         recipe = Recipe.objects.get(pk=pk, user=request.user)
         if recipe.image:
@@ -226,6 +230,21 @@ def delete_recipe(request: HttpRequest, pk: int) -> HttpResponse:
     except Recipe.DoesNotExist:
         pass
     return redirect(f"{reverse('recipes')}?book=1")
+
+@login_required
+@require_POST
+def save_recipe(request: HttpRequest, pk: int) -> HttpResponse:
+    """Add a built-in recipe to the user's book, or take it out again."""
+    from .models import Recipe
+    recipe = Recipe.objects.filter(is_default=True, pk=pk).first()
+    if recipe is None:
+        return JsonResponse({"error": "Recipe not found."}, status=404)
+    saved = not recipe.saved_by.filter(pk=request.user.pk).exists()
+    if saved:
+        recipe.saved_by.add(request.user)
+    else:
+        recipe.saved_by.remove(request.user)
+    return JsonResponse({"saved": saved})
 
 @login_required
 @require_POST
@@ -302,6 +321,7 @@ def steps(request: HttpRequest) -> HttpResponse:
     return render(request, "fitness/steps.html", {
         "steps_today": summary.steps if summary else 0,
         "steps_goal": goal.steps or 10000,
+        "kcal_per_step": burn.per_step(request.user),
         **health_sync.page_context(request),
     })
 
@@ -312,6 +332,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     return render(request, "fitness/dashboard.html", {
         "steps_today": summary.steps if summary else 0,
         "steps_goal": goal.steps or 10000,
+        "kcal_per_step": burn.per_step(request.user),
     })
 
 @login_required
@@ -326,7 +347,7 @@ def privacy(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def videos(request: HttpRequest) -> HttpResponse:
-    return render(request, "fitness/videos.html")
+    return render(request, "fitness/videos.html", {"burn_rates": burn.video_rates(request.user)})
 
 @login_required
 @require_GET
@@ -756,10 +777,13 @@ def api_delete_workout(request, id):
 @require_POST
 def api_log_session(request):
     today = timezone.localdate()
-    duration_minutes, session = 0, None
+    duration_minutes, session, calories = 0, None, None
     try:
         payload = _json_object(request)
         duration_minutes = min(max(int(payload.get('duration_minutes', 0)), 0), 24 * 60)
+        # The video player counts calories by the effort of each video
+        if payload.get('calories') is not None:
+            calories = min(max(int(payload['calories']), 0), 20 * (duration_minutes + 1))
         # A video workout is saved at 15 minutes, then updated while the user keeps going
         if payload.get('session'):
             session = WorkoutSession.objects.filter(user=request.user, pk=int(payload['session'])).first()
@@ -768,13 +792,15 @@ def api_log_session(request):
 
     if session:
         session.duration_minutes = max(session.duration_minutes, duration_minutes)
-        session.save(update_fields=["duration_minutes"])
+        session.calories = max(session.calories, calories or 0)
+        session.save(update_fields=["duration_minutes", "calories"])
     else:
         session = WorkoutSession.objects.create(
             user=request.user,
             date=today,
             name="Workout session",
             duration_minutes=duration_minutes,
+            calories=burn.calories(request.user, duration_minutes) if calories is None else calories,
         )
 
     start = today - timedelta(days=6)
@@ -784,7 +810,7 @@ def api_log_session(request):
         date__lte=today,
     ).count()
 
-    return JsonResponse({"ok": True, "daysAchieved": sessions_achieved, "session": session.pk})
+    return JsonResponse({"ok": True, "daysAchieved": sessions_achieved, "session": session.pk, "calories": session.calories})
 
 
 
@@ -1271,7 +1297,7 @@ def api_dashboard_month(request):
 
     base_weight = float(user.profile.weight or 0)
 
-    all_sessions = WorkoutSession.objects.filter(user=user, date__gte=start, date__lte=today)
+    all_sessions = WorkoutSession.objects.filter(user=user, date__gte=start, date__lte=today).select_related("user__profile")
     session_duration_map = {}
     for s in all_sessions:
         d = s.date
@@ -1282,6 +1308,7 @@ def api_dashboard_month(request):
     timed = [s for s in all_sessions if s.duration_minutes > 0]
     minutes = sum(s.duration_minutes for s in timed)
     timed_days = len({s.date for s in timed})
+    burned = [(s.date, burn.session_calories(s)) for s in timed]
 
     for i in range(30):
         day = start + timedelta(days=i)
@@ -1303,5 +1330,7 @@ def api_dashboard_month(request):
         "avgPerSession": round(minutes / len(timed)) if timed else 0,
         "avgPerDay": round(minutes / timed_days) if timed else 0,
         "sessions": len(all_sessions),
+        "burnedToday": sum(kcal for day, kcal in burned if day == today),
+        "burnedPerSession": round(sum(kcal for _, kcal in burned) / len(burned)) if burned else 0,
         "workoutDays": len(session_duration_map),
     })

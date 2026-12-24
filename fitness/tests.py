@@ -110,6 +110,21 @@ class MealTests(PivoTestCase):
         page = self.client.get("/recipes/").content.decode()
         self.assertGreater(page.index("Grandma soup"), page.index("defaultGrid"))
 
+    def test_default_recipe_in_own_book(self):
+        soup = Recipe.objects.filter(is_default=True).first()
+        url = f"/recipes/{soup.pk}/save/"
+        book = lambda: list(self.client.get("/recipes/").context["user_recipes"])
+        self.assertTrue(self.client.post(url).json()["saved"])
+        self.assertEqual(book(), [soup])
+        self.assertFalse(self.client.post(url).json()["saved"])
+        self.assertEqual(book(), [])
+        self.client.post(url)
+        self.client.post(f"/recipes/delete/{soup.pk}/")   # only leaves the book
+        self.assertEqual(book(), [])
+        self.assertTrue(Recipe.objects.filter(pk=soup.pk).exists())
+        private = Recipe.objects.create(user=User.objects.create_user("other"), name="Secret", meal_type="lunch")
+        self.assertEqual(self.client.post(f"/recipes/{private.pk}/save/").status_code, 404)
+
     def test_cannot_log_someone_elses_recipe(self):
         other = User.objects.create_user("other", password="pass12345")
         theirs = Recipe.objects.create(user=other, name="Secret", meal_type="lunch", calories=100)
@@ -240,6 +255,24 @@ class WorkoutTests(PivoTestCase):
         again = self.post_json("/api/workouts/log-session/", {"duration_minutes": 32, "session": first}).json()
         self.assertEqual((again["session"], again["daysAchieved"]), (first, 1))
         self.assertEqual(WorkoutSession.objects.get().duration_minutes, 32)
+
+    def test_calories_burned(self):
+        Profile.objects.filter(user=self.user).update(weight=60)
+        self.user.refresh_from_db()
+        log = lambda **data: self.post_json("/api/workouts/log-session/", data).json()
+        first = log(duration_minutes=20, calories=150)
+        grown = log(duration_minutes=40, calories=206, session=first["session"])
+        self.assertEqual((first["calories"], grown["calories"]), (150, 206))
+        WorkoutSession.objects.create(user=self.user, duration_minutes=60)   # from before calories were saved
+        WorkoutSession.objects.create(user=self.user)                  # a day marked without the timer
+        data = self.client.get("/api/dashboard/month/").json()
+        self.assertEqual((data["burnedToday"], data["burnedPerSession"]), (506, 253))
+        self.assertEqual(log(duration_minutes=30)["calories"], 150)     # 5 MET x 60 kg x 1/2 h
+        self.assertEqual(self.client.get("/videos/").context["burn_rates"]["hiit"], 7.5)
+        for page in ("/steps/", "/dashboard/"):
+            self.assertContains(self.client.get(page), 'data-per-step="0.0342"')
+
+    def test_video_workout_stays_with_its_owner(self):
         theirs = WorkoutSession.objects.create(user=User.objects.create_user("other"), duration_minutes=5)
         self.post_json("/api/workouts/log-session/", {"duration_minutes": 20, "session": theirs.pk})
         theirs.refresh_from_db()

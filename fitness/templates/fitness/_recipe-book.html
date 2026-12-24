@@ -5,7 +5,7 @@
     </span>
     <div class="book-heading">
       <h2 class="book-title">Recipes Book</h2>
-      <p class="book-subtitle">{% if user_recipes %}{{ user_recipes|length }} saved recipe{{ user_recipes|length|pluralize }}{% else %}Your own favourites, all in one place{% endif %}</p>
+      <p class="book-subtitle" id="bookCount">{% if user_recipes %}{{ user_recipes|length }} saved recipe{{ user_recipes|length|pluralize }}{% else %}Your own favourites, all in one place{% endif %}</p>
     </div>
     <button class="book-add" id="addRecipeToggle" type="button" aria-expanded="false" aria-controls="addRecipeForm">＋ Add Recipe</button>
   </header>
@@ -73,6 +73,7 @@
     </div>
   </form>
 
+  <div id="bookList">
   {% if user_recipes %}
     <div class="recipe-scroll-wrap mt-3">
     <div class="recipe-grid">
@@ -121,7 +122,7 @@
         </div>
         <form method="post" action="{% url 'delete_recipe' r.pk %}" class="user-recipe-delete">
           {% csrf_token %}
-          <button type="submit" class="delete-recipe-btn" title="Delete recipe" aria-label="Delete {{ r.name }}">&times;</button>
+          <button type="submit" class="delete-recipe-btn" {% if r.is_default %}title="Remove from book" aria-label="Remove {{ r.name }} from your book"{% else %}title="Delete recipe" aria-label="Delete {{ r.name }}"{% endif %}>&times;</button>
         </form>
       </div>
       {% endfor %}
@@ -131,7 +132,8 @@
     <div class="book-empty">
       <span class="book-empty-plate" aria-hidden="true">🍓</span>
       <p class="book-empty-title">Your first page is waiting</p>
-      <p class="book-empty-text">Save a recipe you love and it will be here whenever you need it.</p>
+      <p class="book-empty-text">Add your own recipe, or tap Add to book on one you love, and it will be here whenever you need it.</p>
     </div>
   {% endif %}
+  </div>
 </section>

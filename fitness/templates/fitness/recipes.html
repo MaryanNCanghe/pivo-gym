@@ -65,6 +65,7 @@
         <div class="d-flex gap-2 mt-2 flex-wrap">
           <button class="expand-btn btn-outline-min" type="button">See recipe ›</button>
           <button class="log-recipe-btn btn-primary-min" data-url="{% url 'log_recipe_as_meal' r.pk %}" type="button" style="font-size:.78rem;padding:.3rem .7rem;">＋ Add to Meals</button>
+          <button class="save-recipe-btn btn-outline-min" data-url="{% url 'save_recipe' r.pk %}" type="button" aria-pressed="{% if r.pk in saved %}true{% else %}false{% endif %}">{% if r.pk in saved %}✓ In your book{% else %}＋ Add to book{% endif %}</button>
         </div>
       </div>
       <div class="recipe-expand" hidden>

@@ -65,6 +65,7 @@ function showAverageWorkout(data) {
   const total = `${plural(data.sessions, "session")} on ${plural(data.workoutDays, "day")} (last 30 days)`;
   if (data.avgPerSession) {
     el("avg-workout-duration").textContent = `${data.avgPerSession} min`;
+    el("avg-workout-unit").textContent = `about ${data.burnedPerSession.toLocaleString()} kcal per session`;
     el("avg-workout-days").textContent = `${data.avgPerDay} min per workout day · ${total}`;
   } else {
     // Days were marked complete without the timer, so there are no minutes to average
@@ -74,11 +75,19 @@ function showAverageWorkout(data) {
   }
 }
 
+function showBurned(data) {
+  const el = id => document.getElementById(id);
+  const steps = Math.round(Number(el("steps-count").dataset.steps) * el("steps-kcal").dataset.perStep);
+  el("burned-today").textContent = `${(data.burnedToday + steps).toLocaleString()} kcal`;
+  el("burned-month").textContent = `Workouts ${data.burnedToday.toLocaleString()} · Steps ${steps.toLocaleString()}`;
+}
+
 async function loadMonthlyChart() {
   try {
     const res = await fetch("/api/dashboard/month/", { cache: "no-store" });
     const data = await res.json();
     showAverageWorkout(data);
+    showBurned(data);
     if (typeof Chart === "undefined") return;
 
     const canvas = document.getElementById("dashboardChart");

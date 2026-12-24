@@ -6,11 +6,13 @@ const VideoWorkout = (() => {
   const MIN_SECONDS = 15 * 60;
   const WHOLE = .95;                 // share of a video that counts as watching it fully
   const RULE = "Counts from 15 min, or the full video";
+  const RATES = JSON.parse(document.getElementById("burnRates").textContent);   // kcal per minute
   const btn = document.getElementById("vidWorkout");
   const note = document.getElementById("vidWorkoutNote");
   const toast = document.getElementById("vidToast");
 
   let running = false, watched = 0;
+  let category = null, burned = 0;
   let inVideo = 0, sawWhole = false; // seconds of the video on screen; a video was watched fully
   let frame = null, player = null, playing = false;
   let lastTime = 0, lastAt = 0;      // video position and clock at the last count
@@ -75,6 +77,7 @@ const VideoWorkout = (() => {
   function add(seconds) {
     watched += seconds;
     inVideo += seconds;
+    burned += seconds / 60 * (RATES[category] || 0);
     const length = player?.getDuration?.() || 0;
     if (length && inVideo >= length * WHOLE) sawWhole = true;
   }
@@ -96,9 +99,9 @@ const VideoWorkout = (() => {
 
   // ── Saving ───────────────────────────────────────────────────
   // Saved as soon as it counts, so closing the app can't lose it; the end only updates the minutes
-  function save() {
+  function save(last = false) {
     const minutes = minutesWatched();
-    if (!isDone() || minutes === savedMinutes) return saved;
+    if (!isDone() || (minutes === savedMinutes && !last)) return saved;
     const before = savedMinutes;
     savedMinutes = minutes;
     const send = async session => {
@@ -106,7 +109,7 @@ const VideoWorkout = (() => {
         method: "POST",
         keepalive: true,
         headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRFToken() || "" },
-        body: JSON.stringify({ duration_minutes: minutes, ...(session && { session }) }),
+        body: JSON.stringify({ duration_minutes: minutes, calories: Math.round(burned), ...(session && { session }) }),
       });
       if (!res.ok) throw new Error();
       return (await res.json()).session;
@@ -129,7 +132,7 @@ const VideoWorkout = (() => {
 
   function start() {
     running = true;
-    watched = inVideo = 0;
+    watched = inVideo = burned = 0;
     sawWhole = false;
     saved = null;
     savedMinutes = 0;
@@ -151,8 +154,9 @@ const VideoWorkout = (() => {
       say(`${minutes} min watched. ${RULE}.`);
       return;
     }
-    const id = await save();
-    say(id ? `Workout saved ✓ ${minutes} min` : "Couldn't save your workout. Check your connection.");
+    const kcal = Math.round(burned);
+    const id = await save(true);
+    say(id ? `Workout saved ✓ ${minutes} min · about ${kcal} kcal` : "Couldn't save your workout. Check your connection.");
   }
 
   function videoEnded() {
@@ -169,7 +173,7 @@ const VideoWorkout = (() => {
       return;
     }
     const s = Math.floor(watched);
-    btn.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")} · End workout`;
+    btn.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")} · ${Math.round(burned)} kcal · End`;
     if (isDone()) note.textContent = "Workout done ✓ Keep going if you like";
     else if (playing) note.textContent = RULE;
     else if (!note.textContent.startsWith("Play another")) note.textContent = "Press play to count";
@@ -189,11 +193,12 @@ const VideoWorkout = (() => {
   document.addEventListener("visibilitychange", () => { if (document.hidden) keep(); });
 
   return {
-    /** A video was opened, or changed while the workout goes on. A tutorial has no workout. */
-    video(newFrame, isWorkout) {
-      if (!isWorkout) finish();
-      btn.parentElement.hidden = !isWorkout;
+    /** A video was opened, or changed while the workout goes on. A tutorial has no workout, so no category. */
+    video(newFrame, newCategory) {
+      if (!newCategory) finish();
+      btn.parentElement.hidden = !newCategory;
       count();
+      category = newCategory;
       inVideo = 0;
       frame = newFrame;
       note.textContent = "";

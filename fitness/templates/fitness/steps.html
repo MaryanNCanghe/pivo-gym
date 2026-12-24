@@ -20,6 +20,7 @@
   </p>
   <div class="steps-bar"><div id="steps-progress"></div></div>
   <p id="stepsLeft" class="text-muted-pivo"></p>
+  <p id="steps-kcal" class="text-muted-pivo" data-per-step="{{ kcal_per_step }}"></p>
   {% include "fitness/_step-counter.html" %}
   {% if steps_synced %}
   <details class="steps-auto">

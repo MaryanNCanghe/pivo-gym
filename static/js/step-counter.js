@@ -5,6 +5,7 @@
   "use strict";
 
   const KEY = "pivo_steps_connected";   // per device, like the sensor permission
+  const STEP_KEY = "pivo_step_key";     // iPhone: only lets this phone send steps
   const ADDED = "pivo_shortcut_added";  // iPhone: the first of the two taps is done
   const UNSENT = "pivo_steps_unsent";
   const boxes = document.querySelectorAll("[data-step-counter]");
@@ -38,7 +39,12 @@
       if (box.dataset.synced) {
         main.textContent = "Update steps";
         status.textContent = `✓ Connected. Last update: ${box.dataset.synced}`;
-        main.onclick = () => { away = true; location.href = RUN; };
+        main.onclick = () => {
+          away = true;
+          const key = localStorage.getItem(STEP_KEY);
+          // The space tells the shortcut that this key is already saved
+          location.href = key ? `${RUN}&input=text&text=${encodeURIComponent(` ${key}`)}` : RUN;
+        };
         return;
       }
       // Second tap: hands the key to the shortcut, which remembers it
@@ -46,8 +52,11 @@
         main.disabled = true;
         try {
           const { key } = await jsonPost("/api/steps/key/");
+          localStorage.setItem(STEP_KEY, key);
           away = true;
           location.href = `${RUN}&input=text&text=${encodeURIComponent(key)}`;
+          // Downloading twice names it "Pivo Steps 2", which can't be found by name
+          status.textContent = "Not found? In Shortcuts, rename it to exactly: Pivo Steps";
         } catch {
           status.textContent = "Couldn't connect. Please try again.";
         }
@@ -79,6 +88,7 @@
       offBtn.onclick = async () => {
         if (!confirm("Stop receiving steps from your iPhone?")) return;
         await jsonPost("/api/steps/key/delete/").catch(() => {});
+        localStorage.removeItem(STEP_KEY);
         location.reload();
       };
     }

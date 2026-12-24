@@ -68,40 +68,63 @@
     });
   }
 
-  // Log recipe as meal
+  // Buttons on the cards. The book is redrawn when a recipe is saved, so the page listens for all of them
   var csrftoken = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || "";
-  document.querySelectorAll(".log-recipe-btn").forEach(function (btn) {
-    btn.addEventListener("click", async function () {
-      var url = btn.dataset.url;
-      if (!url) return;
-      var orig = btn.textContent;
-      btn.disabled = true;
-      try {
-        var res = await fetch(url, { method: "POST", headers: { "X-CSRFToken": csrftoken } });
-        if (!res.ok) throw new Error();
-        btn.textContent = "Added ✓";
-      } catch (e) {
-        btn.textContent = "Couldn't add, try again";
-      }
-      setTimeout(function () { btn.textContent = orig; btn.disabled = false; }, 2000);
-    });
-  });
+  var post = async function (url) {
+    var res = await fetch(url, { method: "POST", headers: { "X-CSRFToken": csrftoken } });
+    if (!res.ok) throw new Error();
+    return res.json();
+  };
 
-  // Expand / collapse recipe details
-  document.querySelectorAll(".expand-btn").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var card   = btn.closest(".recipe-card");
-      var expand = card.querySelector(".recipe-expand");
-      if (!expand) return;
+  function flash(btn, text) {
+    var orig = btn.textContent;
+    btn.textContent = text;
+    setTimeout(function () { btn.textContent = orig; btn.disabled = false; }, 2000);
+  }
 
-      var isOpen = !expand.hasAttribute("hidden");
-      if (isOpen) {
-        expand.setAttribute("hidden", "");
-        btn.textContent = "See recipe ›";
-      } else {
-        expand.removeAttribute("hidden");
-        btn.textContent = "Hide recipe ‹";
-      }
+  async function logMeal(btn) {
+    btn.disabled = true;
+    try {
+      await post(btn.dataset.url);
+      flash(btn, "Added ✓");
+    } catch (e) {
+      flash(btn, "Couldn't add, try again");
+    }
+  }
+
+  async function redrawBook() {
+    var html = await (await fetch(location.pathname, { cache: "no-store" })).text();
+    var page = new DOMParser().parseFromString(html, "text/html");
+    ["bookList", "bookCount"].forEach(function (id) {
+      document.getElementById(id).replaceWith(page.getElementById(id));
     });
+  }
+
+  async function saveToBook(btn) {
+    btn.disabled = true;
+    try {
+      var saved = (await post(btn.dataset.url)).saved;
+      btn.textContent = saved ? "✓ In your book" : "＋ Add to book";
+      btn.setAttribute("aria-pressed", String(saved));
+      btn.disabled = false;
+      await redrawBook().catch(function () {});   // shown after a reload at the latest
+    } catch (e) {
+      flash(btn, "Couldn't save, try again");
+    }
+  }
+
+  function toggleDetails(btn) {
+    var expand = btn.closest(".recipe-card").querySelector(".recipe-expand");
+    if (!expand) return;
+    expand.hidden = !expand.hidden;
+    btn.textContent = expand.hidden ? "See recipe ›" : "Hide recipe ‹";
+  }
+
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest(".recipe-card button");
+    if (!btn) return;
+    if (btn.classList.contains("log-recipe-btn")) logMeal(btn);
+    else if (btn.classList.contains("save-recipe-btn")) saveToBook(btn);
+    else if (btn.classList.contains("expand-btn")) toggleDetails(btn);
   });
 })();

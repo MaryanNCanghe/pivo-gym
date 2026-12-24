@@ -221,6 +221,8 @@ class Recipe(models.Model):
     fat_g = models.FloatField(default=0)
     image = models.ImageField(upload_to="recipes/", null=True, blank=True)
     is_default = models.BooleanField(default=False)
+    # Users who added this built-in recipe to their book
+    saved_by = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="saved_recipes")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -242,6 +244,7 @@ class WorkoutSession(models.Model):
     name = models.CharField(max_length=120, default="Workout")
     date = models.DateField(default=timezone.localdate)
     duration_minutes = models.PositiveIntegerField(default=0)
+    calories = models.PositiveIntegerField(default=0)   # burned, estimated
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
