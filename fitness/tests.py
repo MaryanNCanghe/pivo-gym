@@ -420,8 +420,8 @@ class FoodScanTests(TestCase):
 
     def scan(self, answers):
         with mock.patch.dict("os.environ", {"GEMINI_API_KEY": "secret-key"}), \
-             mock.patch("fitness.views.google_genai") as genai:
-            generate = genai.Client.return_value.models.generate_content
+             mock.patch("google.genai.Client") as client:
+            generate = client.return_value.models.generate_content
             generate.side_effect = answers
             return self.client.post("/meals/scan/", {"image": "aGk="}, content_type="application/json"), generate
 

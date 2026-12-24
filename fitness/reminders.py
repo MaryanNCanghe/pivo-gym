@@ -9,7 +9,6 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
 from urllib.parse import urlsplit
 
-from cryptography.hazmat.primitives import serialization
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import JsonResponse
@@ -17,8 +16,6 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
-from py_vapid import Vapid
-from pywebpush import WebPushException, webpush
 
 from .models import Notification, PushKey, PushSubscription, Reminder, Workout
 from .timezones import parse_zone
@@ -40,10 +37,13 @@ TEXTS = {
 }
 
 
+# The push libraries are imported where they are used: they slow down the first page after a quiet time
+
 # ── Push ─────────────────────────────────────────────────────────
 
 def _vapid():
     """The server's push identity, created the first time it is needed."""
+    from py_vapid import Vapid
     key = PushKey.objects.first()
     if key is None:
         vapid = Vapid()
@@ -53,6 +53,7 @@ def _vapid():
 
 
 def _public_key(vapid):
+    from cryptography.hazmat.primitives import serialization
     raw = vapid.public_key.public_bytes(
         serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
@@ -67,6 +68,7 @@ def _allowed_endpoint(url):
 
 def _push(job):
     """Send one message; returns "ok", "gone" or "failed". Runs in a thread, so no database use."""
+    from pywebpush import WebPushException, webpush
     vapid, sub, message = job
     try:
         webpush({"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},

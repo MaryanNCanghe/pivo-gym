@@ -8,11 +8,9 @@
   <link rel="stylesheet" href="{% static 'css/home.css' %}">
   <link rel="stylesheet" href="{% static 'css/period.css' %}">
 
-  <link rel="preload" as="image" href="https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=1200">
-  <link rel="preload" as="image" href="https://images.pexels.com/photos/1191403/pexels-photo-1191403.jpeg?auto=compress&cs=tinysrgb&w=1200">
-  <link rel="preload" as="image" href="https://images.pexels.com/photos/7991952/pexels-photo-7991952.jpeg?auto=compress&cs=tinysrgb&w=1200">
+  <link rel="preload" as="image" href="https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=800">
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script src="{% static 'js/calendar.js' %}" defer></script>
 <script src="{% static 'js/cycle-status.js' %}" defer></script>
@@ -21,7 +19,7 @@
 
 {% block body %}
 
-<section class="section hero-pivo photo-banner text-center" style="--photo:url('https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=1200')">
+<section class="section hero-pivo photo-banner text-center" style="--photo:url('https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=800')">
   <h1 class="hero-title">Hi, {{ user.username }}</h1>
   <p class="hero-subtitle text-muted-pivo">Ready to move today?</p>
 
@@ -110,7 +108,7 @@
     <div class="carousel-inner rounded-4 overflow-hidden">
 
       <div class="carousel-item active">
-        <div class="banner banner-workouts photo-banner d-flex align-items-center justify-content-between p-4" style="--photo:url('https://images.pexels.com/photos/27408911/pexels-photo-27408911.jpeg?auto=compress&cs=tinysrgb&w=1200')">
+        <div class="banner banner-workouts photo-banner d-flex align-items-center justify-content-between p-4" style="--photo:url('https://images.pexels.com/photos/27408911/pexels-photo-27408911.jpeg?auto=compress&cs=tinysrgb&w=800')">
           <div>
             <h3 class="banner-title">Personalize Workouts</h3>
             <p class="text-muted-pivo m-0">Get plans tailored to your goals.</p>
@@ -120,7 +118,7 @@
       </div>
 
       <div class="carousel-item">
-        <div class="banner banner-recipes photo-banner d-flex align-items-center justify-content-between p-4" style="--photo:url('https://images.pexels.com/photos/1191403/pexels-photo-1191403.jpeg?auto=compress&cs=tinysrgb&w=1200')">
+        <div class="banner banner-recipes photo-banner d-flex align-items-center justify-content-between p-4" style="--photo:url('https://images.pexels.com/photos/1191403/pexels-photo-1191403.jpeg?auto=compress&cs=tinysrgb&w=800')">
           <div>
             <h3 class="banner-title">Recipes</h3>
             <p class="text-muted-pivo m-0">Tasty meals that fuel your day.</p>
@@ -130,7 +128,7 @@
       </div>
 
       <div class="carousel-item">
-        <div class="banner banner-ai photo-banner d-flex align-items-center justify-content-between p-4" style="--photo:url('https://images.pexels.com/photos/7991952/pexels-photo-7991952.jpeg?auto=compress&cs=tinysrgb&w=1200')">
+        <div class="banner banner-ai photo-banner d-flex align-items-center justify-content-between p-4" style="--photo:url('https://images.pexels.com/photos/7991952/pexels-photo-7991952.jpeg?auto=compress&cs=tinysrgb&w=800')">
           <div>
             <h3 class="banner-title">AI Suggestions</h3>
             <p class="text-muted-pivo m-0">Smart tips based on your habits.</p>

@@ -20,18 +20,6 @@ from django.utils import timezone
 from django.utils.timezone import localdate
 from django.views.decorators.http import require_GET, require_POST
 
-try:
-    import requests
-except ImportError:
-    requests = None
-
-try:
-    from google import genai as google_genai
-    from google.genai import types as genai_types
-except ImportError:
-    google_genai = None
-    genai_types = None
-
 from . import burn, foods, health_sync, reminders
 from .utils import get_daily_goal, profile_complete
 from .models import (
@@ -352,7 +340,9 @@ def videos(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_GET
 def meal_search(request: HttpRequest) -> JsonResponse:
-    if requests is None:
+    try:
+        import requests   # here, not at the top: it slows down the first page after a quiet time
+    except ImportError:
         return JsonResponse({"error": "Requests library not available on server."}, status=500)
 
     api_key = os.getenv("USDA_API_KEY")
@@ -387,7 +377,11 @@ def _ask_food_scan(client, contents):
 @login_required
 @require_POST
 def food_scan(request: HttpRequest) -> JsonResponse:
-    if google_genai is None:
+    try:
+        # Here, not at the top: this large library slows down the first page after a quiet time
+        from google import genai as google_genai
+        from google.genai import types as genai_types
+    except ImportError:
         return JsonResponse({"error": "google-genai library not available."}, status=500)
 
     api_key = os.getenv("GEMINI_API_KEY")
@@ -1085,9 +1079,10 @@ def _serialize_post(post, current_user):
         'content': post.content,
         'image': post.image.url if post.image else None,
         'time_ago': _time_ago(post.created_at),
-        'likes_count': post.likes.count(),
-        'liked_by_me': post.likes.filter(id=current_user.id).exists(),
-        'comments_count': post.comments.count(),
+        # .all() uses what the feed already fetched, instead of three questions per post
+        'likes_count': len(post.likes.all()),
+        'liked_by_me': current_user in post.likes.all(),
+        'comments_count': len(post.comments.all()),
         'is_mine': post.user_id == current_user.id,
     }
 
@@ -1310,12 +1305,13 @@ def api_dashboard_month(request):
     timed_days = len({s.date for s in timed})
     burned = [(s.date, burn.session_calories(s)) for s in timed]
 
+    steps_by_day = dict(DailySummary.objects.filter(
+        user=user, date__gte=start, date__lte=today).values_list("date", "steps"))
     for i in range(30):
         day = start + timedelta(days=i)
         labels.append(day.strftime("%d"))
 
-        summary = DailySummary.objects.filter(user=user, date=day).first()
-        steps.append(summary.steps if summary else 0)
+        steps.append(steps_by_day.get(day, 0))
 
         dur = session_duration_map.get(day, 0)
         workouts.append(dur if dur else (1 if day in session_duration_map else 0))

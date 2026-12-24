@@ -7,6 +7,7 @@
   const KEY = "pivo_steps_connected";   // per device, like the sensor permission
   const STEP_KEY = "pivo_step_key";     // iPhone: only lets this phone send steps
   const ADDED = "pivo_shortcut_added";  // iPhone: the first of the two taps is done
+  const TRIED = "pivo_connect_tried";   // iPhone: Connect was tapped, but no steps came yet
   const UNSENT = "pivo_steps_unsent";
   const boxes = document.querySelectorAll("[data-step-counter]");
   const offBtn = document.getElementById("stepsOff");
@@ -38,7 +39,8 @@
 
       if (box.dataset.synced) {
         main.textContent = "Update steps";
-        status.textContent = `✓ Connected. Last update: ${box.dataset.synced}`;
+        status.textContent = `✓ ${box.dataset.synced}`;
+        localStorage.removeItem(TRIED);
         main.onclick = () => {
           away = true;
           const key = localStorage.getItem(STEP_KEY);
@@ -53,10 +55,9 @@
         try {
           const { key } = await jsonPost("/api/steps/key/");
           localStorage.setItem(STEP_KEY, key);
+          localStorage.setItem(TRIED, "1");
           away = true;
           location.href = `${RUN}&input=text&text=${encodeURIComponent(key)}`;
-          // Downloading twice names it "Pivo Steps 2", which can't be found by name
-          status.textContent = "Not found? In Shortcuts, rename it to exactly: Pivo Steps";
         } catch {
           status.textContent = "Couldn't connect. Please try again.";
         }
@@ -65,9 +66,11 @@
 
       function showConnect() {
         main.textContent = "Connect";
-        status.textContent = "Shortcut added? Tap Connect.";
-        box.querySelector("[data-help]").hidden = false;
         main.onclick = connect;
+        if (!localStorage.getItem(TRIED)) return;
+        // Help only when it didn't work. Downloading twice names it "Pivo Steps 2", which can't be found
+        status.textContent = "Not working? In Shortcuts, name it exactly: Pivo Steps";
+        box.querySelector("[data-help]").hidden = false;
       }
 
       box.querySelector("[data-again]").onclick = e => {
@@ -89,6 +92,7 @@
         if (!confirm("Stop receiving steps from your iPhone?")) return;
         await jsonPost("/api/steps/key/delete/").catch(() => {});
         localStorage.removeItem(STEP_KEY);
+        localStorage.removeItem(TRIED);
         location.reload();
       };
     }
