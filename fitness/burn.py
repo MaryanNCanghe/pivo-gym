@@ -1,4 +1,5 @@
 """Estimated calories burned: MET (effort) x body weight x hours."""
+from .models import WorkoutSession
 
 DEFAULT_WEIGHT = 65  # kg, until the user fills in their own
 KCAL_PER_STEP_KG = 0.00057   # walking: about 40 kcal per 1,000 steps at 70 kg
@@ -31,3 +32,10 @@ def video_rates(user):
 def session_calories(session):
     """What was saved with the session, or an estimate for sessions from before calories existed."""
     return session.calories or calories(session.user, session.duration_minutes)
+
+
+def burned_on(user, date, summary):
+    """Everything burned that day. Apple Health may include the workouts and steps, so never add them to it."""
+    workouts = WorkoutSession.objects.filter(user=user, date=date, duration_minutes__gt=0).select_related("user__profile")
+    steps = summary.steps * per_step(user) if summary else 0
+    return max(summary.active_calories if summary else 0, sum(map(session_calories, workouts)) + round(steps))

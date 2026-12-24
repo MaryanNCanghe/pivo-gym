@@ -15,11 +15,7 @@ async function loadHomeDonut() {
       fat: summary.fat || 0
     });
 
-    const el = document.getElementById("calories-left");
-    if (el) {
-      el.textContent =
-        Math.max(0, data.goal.calories - (summary.calories || 0));
-    }
+    showCaloriesLeft(data);
 
   } catch (err) {
     console.error("Home donut error:", err);

@@ -31,6 +31,15 @@ async function jsonPost(url, body) {
   return resp.json();
 }
 
+// What is left to eat today: burned calories come off the food. Used on Home and Meals
+function showCaloriesLeft({ goal, summary, burned }) {
+  const eaten = summary.calories || 0;
+  document.getElementById("calories-left").textContent =
+    goal.calories ? Math.max(0, goal.calories - eaten + burned) : 0;
+  document.getElementById("calories-sum").textContent =
+    `🍽️ ${eaten.toLocaleString()} eaten − 🔥 ${burned.toLocaleString()} burned`;
+}
+
 function localISODate() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

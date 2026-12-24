@@ -546,6 +546,7 @@ def meals_day(request):
             "carbs": summary.carbs_g if summary else 0,
             "fat": summary.fat_g if summary else 0,
         },
+        "burned": burn.burned_on(request.user, date, summary),
 
         "meals": [
             {
@@ -602,7 +603,7 @@ def ai_suggest(request: HttpRequest) -> JsonResponse:
         else:
             reply = "You're active today! Try a 30–40 min strength session: dumbbells, rows, lunges, core work."
     elif "meal" in text or "food" in text:
-        remaining = (g.calories or 0) - kc
+        remaining = (g.calories or 0) - kc + burn.burned_on(request.user, today, s)
         if remaining > 500:
             reply = f"You still have {remaining} kcal left. Try a balanced meal: chicken + rice + veggies."
 

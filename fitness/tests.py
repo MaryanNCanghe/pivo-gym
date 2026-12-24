@@ -285,6 +285,17 @@ class WorkoutTests(PivoTestCase):
         for page in ("/steps/", "/dashboard/"):
             self.assertContains(self.client.get(page), 'data-per-step="0.0342"')
 
+    def test_burned_calories_come_off_the_food(self):
+        burned = lambda day="": self.client.get(f"/meals/day/?date={day}").json()["burned"]
+        self.assertEqual(burned(), 0)
+        self.post_json("/steps/add/", {"steps": 1000})                  # 34 kcal at 60 kg
+        self.post_json("/api/workouts/log-session/", {"duration_minutes": 20, "calories": 150})
+        self.assertEqual(burned(), 184)
+        DailySummary.objects.update(active_calories=100)
+        self.assertEqual(burned(), 184)
+        DailySummary.objects.update(active_calories=400)
+        self.assertEqual((burned(), burned("2020-01-01")), (400, 0))
+
     def test_video_workout_stays_with_its_owner(self):
         theirs = WorkoutSession.objects.create(user=User.objects.create_user("other"), duration_minutes=5)
         self.post_json("/api/workouts/log-session/", {"duration_minutes": 20, "session": theirs.pk})

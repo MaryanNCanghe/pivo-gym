@@ -4,7 +4,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("quickMealForm");
   const resetBtn = document.getElementById("resetDayBtn");
 
-  const calLeftEl = document.getElementById("calories-left");
   const proLeftEl = document.getElementById("pro-left");
   const carbLeftEl = document.getElementById("carb-left");
   const fatLeftEl = document.getElementById("fat-left");
@@ -49,13 +48,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function render(summary, goal) {
-    const remainingCalories = Math.max(
-      0,
-      (goal.calories || 0) - (summary.calories || 0)
-    );
-
-    calLeftEl.textContent = remainingCalories;
-
    const left = (g, s) => Math.max(0, Math.round((g - s) * 10) / 10);
    const pLeft = left(goal.protein, summary.protein);
 const cLeft = left(goal.carbs, summary.carbs);
@@ -92,6 +84,7 @@ fatBar.style.width = goal.fat
   const data = await res.json();
 
   render(data.summary, data.goal);
+  showCaloriesLeft(data);
 
   document.getElementById("goal-cal").value = data.goal.calories || "";
   document.getElementById("goal-pro").value = data.goal.protein || "";
