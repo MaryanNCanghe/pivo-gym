@@ -163,14 +163,16 @@
 .sync-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .sync-actions > * { padding: .6rem 1.1rem; border-radius: 999px; }
 .sync-actions a, .sync-actions a:hover { color: #fff; }
-.sync-box { padding: 1rem; background: var(--ivory); border: 1px solid var(--border); border-radius: var(--radius); }
-.sync-box p { margin-bottom: .5rem; }
-.sync-copy { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; }
-.sync-copy:last-child { margin-bottom: 0; }
-.sync-copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--pebble); }
-.sync-copy button { flex: none; padding: .5rem .9rem; }
+.sync-steps { list-style: none; counter-reset: step; margin: 1rem 0 0; padding: 0; }
+.sync-steps li { position: relative; counter-increment: step; padding-left: 2.75rem; margin-bottom: 1.25rem; }
+.sync-steps li::before {
+  content: counter(step); position: absolute; left: 0; top: .5rem; width: 2rem; height: 2rem;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--oat); color: var(--pebble); font-weight: 800;
+}
+.sync-steps a, .sync-steps button { display: block; width: 100%; max-width: 320px; padding: .75rem 1rem; border-radius: 999px; text-align: center; }
+.sync-steps small { display: block; margin-top: .4rem; color: var(--muted); }
 .sync-help { margin-top: 1rem; }
 .sync-help summary { cursor: pointer; font-weight: 700; color: var(--olive); }
-.sync-help h4 { margin: 1rem 0 .5rem; font-size: 1rem; font-weight: 800; color: var(--pebble); }
-.sync-help ol { padding-left: 1.25rem; }
+.sync-help ol { margin-top: .75rem; padding-left: 1.25rem; }
 .sync-help li { margin-bottom: .5rem; }

@@ -141,9 +141,11 @@ class MealTests(PivoTestCase):
         self.assertEqual(self.sync(key, "").status_code, 400)
         self.assertEqual(self.sync("wrong", 9000).status_code, 403)
         self.assertEqual(self.client.post("/api/steps/sync/", "[]", content_type="application/json").status_code, 400)
+        self.assertTrue(key.startswith("pivo_"))   # the shortcut only stores keys like this
         self.assertContains(self.client.get("/steps/"), "Connected")
 
         new = self.client.post("/api/steps/key/").json()["key"]
+        self.assertContains(self.client.get("/steps/"), "Add shortcut")   # until the first steps arrive
         self.assertEqual(self.sync(key, 7000).status_code, 403)
         self.client.post("/api/steps/key/delete/")
         self.assertEqual(self.sync(new, 7000).status_code, 403)

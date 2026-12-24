@@ -15,6 +15,10 @@ from .timezones import parse_zone
 
 MAX_STEPS = 150_000
 
+# The shortcut's iCloud link, which opens straight in the Shortcuts app.
+# While empty, the signed file made by tools/build_shortcut.py is offered instead.
+SHORTCUT_LINK = ""
+
 
 def _hash(key):
     return hashlib.sha256(key.encode()).hexdigest()
@@ -42,7 +46,7 @@ def parse_steps(value):
 @require_POST
 def create_key(request):
     """Issue a new key. It is shown once; only its hash is stored, and any older key stops working."""
-    key = secrets.token_urlsafe(24)
+    key = "pivo_" + secrets.token_urlsafe(24)  # the shortcut looks for this prefix
     StepSyncKey.objects.update_or_create(user=request.user, defaults={
         "key_hash": _hash(key),
         "time_zone": timezone.get_current_timezone_name(),
@@ -70,16 +74,16 @@ def sync_steps(request):
         data = json.loads(request.body)
         key = data["key"].strip()
     except (ValueError, KeyError, TypeError, AttributeError):
-        return _reply("Pivo didn't get your key. Check the shortcut.", 400)
+        return _reply("Not connected. Open Steps in Pivo and tap Connect.", 400)
 
     link = StepSyncKey.objects.select_related("user").filter(key_hash=_hash(key)).first()
     if link is None or not link.user.is_active:
-        return _reply("Pivo doesn't recognise this key. Create a new one on the Steps page.", 403)
+        return _reply("Not connected. Open Steps in Pivo and tap Connect.", 403)
 
     try:
         steps = parse_steps(data.get("steps"))
     except ValueError:
-        return _reply("Pivo didn't get a step count. Unlock your iPhone and check the shortcut.", 400)
+        return _reply("Pivo didn't get a step count. Unlock your iPhone and try again.", 400)
 
     with timezone.override(parse_zone(link.time_zone)):
         set_day_steps(link.user, steps, source="apple_health")

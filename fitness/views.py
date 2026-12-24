@@ -34,6 +34,7 @@ except ImportError:
 from . import foods
 from .cycle import summary_text
 from .cycle_views import cycle_data
+from .health_sync import SHORTCUT_LINK
 from .utils import get_daily_goal, profile_complete
 from .models import (
     MealEntry, DailyGoal, DailySummary, StepSyncKey, set_day_steps, update_today_summary,
@@ -307,6 +308,7 @@ def steps(request: HttpRequest) -> HttpResponse:
 
     return render(request, "fitness/steps.html", {
         "sync": sync,
+        "shortcut_link": SHORTCUT_LINK,
         "steps_today": summary.steps if summary else 0,
         "steps_goal": goal.steps or 10000,
     })
