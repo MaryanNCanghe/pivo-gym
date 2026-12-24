@@ -15,6 +15,7 @@ from django.http import (
     HttpRequest, HttpResponse, JsonResponse, HttpResponseBadRequest
 )
 from django.shortcuts import render, redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.timezone import localdate
 from django.views.decorators.http import require_GET, require_POST
@@ -177,6 +178,8 @@ def recipes(request: HttpRequest) -> HttpResponse:
     return render(request, "fitness/recipes.html", {
         "default_recipes": default_recipes,
         "user_recipes": user_recipes,
+        # Coming from the Recipes Book link: the user's own recipes go on top
+        "book_first": "book" in request.GET,
     })
 
 @login_required
@@ -196,7 +199,7 @@ def add_recipe(request: HttpRequest) -> HttpResponse:
         }
     except ValueError as e:
         messages.error(request, str(e))
-        return redirect("recipes")
+        return redirect(f"{reverse('recipes')}?book=1")
 
     Recipe.objects.create(
         user=request.user,
@@ -209,7 +212,7 @@ def add_recipe(request: HttpRequest) -> HttpResponse:
         image=request.FILES.get("image"),
         **nutrition,
     )
-    return redirect("recipes")
+    return redirect(f"{reverse('recipes')}?book=1")
 
 @login_required
 @require_POST
@@ -222,7 +225,7 @@ def delete_recipe(request: HttpRequest, pk: int) -> HttpResponse:
         recipe.delete()
     except Recipe.DoesNotExist:
         pass
-    return redirect("recipes")
+    return redirect(f"{reverse('recipes')}?book=1")
 
 @login_required
 @require_POST
@@ -1107,6 +1110,23 @@ def api_post_delete(request, pk):
         pass
     return JsonResponse({'ok': True})
 
+def _serialize_comment(comment):
+    avatar_url = None
+    try:
+        if comment.user.profile.avatar:
+            avatar_url = comment.user.profile.avatar.url
+    except Exception:
+        pass
+    username = comment.user.username
+    return {
+        'id': comment.id,
+        'parent': comment.parent_id,
+        'reply_to': comment.parent.user.username if comment.parent else None,
+        'user': {'username': username, 'avatar': avatar_url, 'initials': username[0].upper()},
+        'content': comment.content,
+        'time_ago': _time_ago(comment.created_at),
+    }
+
 @login_required
 def api_post_comments(request, pk):
     try:
@@ -1119,39 +1139,20 @@ def api_post_comments(request, pk):
             payload = _json_object(request)
         except Exception:
             return HttpResponseBadRequest('Invalid JSON')
-        content = payload.get('content', '').strip()
+        content = str(payload.get('content') or '').strip()
         if not content:
             return JsonResponse({'error': 'Comment cannot be empty.'}, status=400)
-        comment = Comment.objects.create(post=post, user=request.user, content=content)
-        avatar_url = None
-        try:
-            if request.user.profile.avatar:
-                avatar_url = request.user.profile.avatar.url
-        except Exception:
-            pass
-        return JsonResponse({'ok': True, 'comment': {
-            'id': comment.id,
-            'user': {'username': request.user.username, 'avatar': avatar_url, 'initials': request.user.username[0].upper()},
-            'content': comment.content,
-            'time_ago': 'just now',
-        }})
+        parent = None
+        if payload.get('parent'):
+            try:
+                parent = post.comments.select_related('user').get(pk=payload['parent'])
+            except (Comment.DoesNotExist, TypeError, ValueError):
+                return JsonResponse({'error': 'That comment is no longer there.'}, status=404)
+        comment = Comment.objects.create(post=post, user=request.user, content=content, parent=parent)
+        return JsonResponse({'ok': True, 'comment': _serialize_comment(comment)})
 
-    comments = post.comments.select_related('user', 'user__profile').all()
-    result = []
-    for c in comments:
-        avatar_url = None
-        try:
-            if c.user.profile.avatar:
-                avatar_url = c.user.profile.avatar.url
-        except Exception:
-            pass
-        result.append({
-            'id': c.id,
-            'user': {'username': c.user.username, 'avatar': avatar_url, 'initials': c.user.username[0].upper()},
-            'content': c.content,
-            'time_ago': _time_ago(c.created_at),
-        })
-    return JsonResponse({'comments': result})
+    comments = post.comments.select_related('user', 'user__profile', 'parent__user')
+    return JsonResponse({'comments': [_serialize_comment(c) for c in comments]})
 
 
 @login_required
@@ -1270,8 +1271,10 @@ def api_dashboard_month(request):
         if d not in session_duration_map or s.duration_minutes > session_duration_map[d]:
             session_duration_map[d] = s.duration_minutes
 
-    durations_nonzero = [v for v in session_duration_map.values() if v > 0]
-    avg_duration = round(sum(durations_nonzero) / len(durations_nonzero)) if durations_nonzero else 0
+    # Days completed without the timer are counted, but say nothing about minutes
+    timed = [s for s in all_sessions if s.duration_minutes > 0]
+    minutes = sum(s.duration_minutes for s in timed)
+    timed_days = len({s.date for s in timed})
 
     for i in range(30):
         day = start + timedelta(days=i)
@@ -1290,5 +1293,8 @@ def api_dashboard_month(request):
         "steps": steps,
         "workouts": workouts,
         "weight": weight,
-        "avgDuration": avg_duration,
+        "avgPerSession": round(minutes / len(timed)) if timed else 0,
+        "avgPerDay": round(minutes / timed_days) if timed else 0,
+        "sessions": len(all_sessions),
+        "workoutDays": len(session_duration_map),
     })

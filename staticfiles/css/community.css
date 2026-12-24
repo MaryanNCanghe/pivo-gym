@@ -268,27 +268,50 @@
   border-top: 1px solid var(--border);
 }
 
+.comm-thread { margin-bottom: 1rem; }
+
 .comm-comment {
   display: flex;
   gap: .65rem;
-  margin-bottom: .65rem;
+  padding-bottom: .7rem;
+  position: relative;
+}
+.comm-comment[hidden] { display: none; }
+
+/* The line that ties a thread together, from one avatar to the next */
+.comm-comment:not(:last-child)::before {
+  background: var(--border);
+  border-radius: 2px;
+  bottom: 0;
+  content: "";
+  left: 15px;
+  position: absolute;
+  top: 36px;
+  width: 2px;
 }
 
-.comm-comment-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  font-size: .7rem;
-  flex-shrink: 0;
-}
+.comm-comment-avatar { flex-shrink: 0; }
 
-.comm-comment-body {
-  background: var(--ivory);
-  border-radius: 10px;
-  padding: .45rem .7rem;
-  flex: 1;
-  min-width: 0;
+.comm-comment-body { flex: 1; min-width: 0; }
+
+.comm-mention { color: var(--olive); font-weight: 600; }
+
+.comm-reply-btn,
+.comm-more {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  padding: .45rem .6rem .45rem 0;
 }
+.comm-more { color: var(--olive); margin-left: 42px; }
+.comm-reply-btn:hover, .comm-more:hover { text-decoration: underline; }
+.comm-reply-row.comm-comment-input-row { margin: 0 0 .9rem 42px; }
+.comm-comment-error { color: #b3261e; flex-basis: 100%; font-size: .8rem; }
+.comm-comment-error:empty { display: none; }
 
 .comm-comment-user {
   font-size: .78rem;
@@ -311,6 +334,7 @@
 
 .comm-comment-input-row {
   display: flex;
+  flex-wrap: wrap;
   gap: .5rem;
   margin-top: .6rem;
   align-items: center;
@@ -318,10 +342,11 @@
 
 .comm-comment-input {
   flex: 1;
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: .4rem .85rem;
-  font-size: .85rem;
+  font-size: 16px; /* smaller text makes iPhones zoom in */
   outline: none;
   background: var(--ivory);
   color: var(--ink);

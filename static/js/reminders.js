@@ -50,6 +50,53 @@
     return btn;
   }
 
+  // ── One list open at a time; it closes when the user taps elsewhere ──
+  let openBox = null;            // the open list of times
+  let openForm = null;           // the open medication form
+  let saving = Promise.resolve();
+
+  function open(box) {
+    openBox = box;
+    render();
+  }
+
+  async function closeOpen() {
+    document.activeElement?.blur();   // saves a time that is still being edited
+    openBox = null;
+    await saving;
+    refresh();
+  }
+
+  document.addEventListener("click", e => {
+    // A list that was just redrawn no longer contains the button that was tapped
+    if (!e.target.isConnected) return;
+    if (openBox && !openBox.contains(e.target)) closeOpen();
+    if (openForm && !openForm.contains(e.target) && !openForm.changed()) openForm.cancel();
+  });
+
+  function timeEditor(kind, list) {
+    const items = list.map(r => {
+      const time = el("input", { type: "time", className: "rem-time", value: r.time, required: true, aria: { label: "Time" } });
+      // Saved when leaving the field: phones report every turn of the time wheel as a change
+      time.onblur = () => {
+        if (!time.value) time.value = r.time;
+        if (time.value === r.time) return;
+        r.time = time.value;
+        saving = save({ id: r.id, time: r.time }).then(() => PivoAlarm.load()).catch(() => {});
+      };
+      return el("li", {}, time, toggle(r), remove(r));
+    });
+
+    // Nothing is saved until the user taps Add
+    const time = el("input", { type: "time", className: "rem-time", required: true, aria: { label: "New time" } });
+    const form = el("form", { className: "rem-new", hidden: true }, time,
+      el("button", { type: "submit", className: "rem-save", textContent: "Add" }));
+    form.onsubmit = async e => { e.preventDefault(); if (await save({ kind, time: time.value })) refresh(); };
+    const add = el("button", { type: "button", className: "rem-add", textContent: "＋ Add time" });
+    add.onclick = () => { add.hidden = true; form.hidden = false; time.focus(); };
+    return el("div", {}, el("ul", { className: "rem-list" }, ...items), form, add);
+  }
+
   // ── Water and workout: just times ─────────────────────────────
   function renderTimes(box, kind, list) {
     if (!list.length) {
@@ -63,33 +110,33 @@
       };
       box.replaceChildren(on);
     } else {
-      const items = list.map(r => {
-        const time = el("input", { type: "time", className: "rem-time", value: r.time, required: true, aria: { label: "Time" } });
-        time.onchange = async () => { if (time.value) await save({ id: r.id, time: time.value }); refresh(); };
-        return el("li", {}, time, toggle(r), remove(r));
-      });
-      const add = el("button", { type: "button", className: "rem-add", textContent: "＋ Add time" });
-      add.onclick = async () => { await save({ kind, time: kind === "water" ? "12:00" : "08:00" }); refresh(); };
-      box.replaceChildren(el("ul", { className: "rem-list" }, ...items), add);
+      const isOpen = openBox === box;
+      const on = list.filter(r => r.enabled).map(r => r.time);
+      const head = el("button", { type: "button", className: "rem-head", aria: { expanded: String(isOpen) } },
+        el("strong", { textContent: on.length ? on.join(", ") : "Off" }),
+        el("span", { textContent: isOpen ? "Close" : "Edit" }));
+      head.onclick = () => (isOpen ? closeOpen() : open(box));
+      box.replaceChildren(head);
+      if (isOpen) box.append(timeEditor(kind, list));
     }
     if (kind === "workout") {
-      const note = el("p", { className: "rem-note" });
-      if (data.workout_days.length) note.textContent = `Sent on your workout days: ${data.workout_days.join(", ")}.`;
-      else note.append("Your workouts have no days yet, so nothing is sent. ", el("a", { href: "/workouts/", textContent: "Add days to a workout" }));
+      const days = data.workout_days;
+      const note = el("p", { className: "rem-note", textContent: days.length ? `Sent on your workout days: ${days.join(", ")}.` : "No workout days yet. " });
+      if (!days.length) note.append(el("a", { href: "/workouts/", textContent: "Add days to a workout" }), " to get these reminders.");
       box.append(note);
     }
   }
 
   // ── Medication: name, time, days and alarm sound ──────────────
   function renderMedication(box, list) {
-    const form = medicationForm(() => { form.hidden = true; add.hidden = false; });
+    const form = medicationForm(() => { form.hidden = true; add.hidden = false; openForm = null; });
     const add = el("button", { type: "button", className: "rem-add", textContent: "＋ Add reminder" });
-    add.onclick = () => { add.hidden = true; form.edit(null); };
+    add.onclick = e => { e.stopPropagation(); add.hidden = true; form.edit(null); };
     const items = list.map(r => {
       const when = r.days.length === 7 ? "every day" : r.days.join(", ");
       const info = el("button", { type: "button", className: "rem-info", aria: { label: `Edit ${r.name}` } },
         el("strong", { textContent: r.name }), el("small", { textContent: `${r.time}, ${when}` }));
-      info.onclick = () => { add.hidden = true; form.edit(r); };
+      info.onclick = e => { e.stopPropagation(); add.hidden = true; form.edit(r); };
       return el("li", {}, info, toggle(r), remove(r));
     });
     box.replaceChildren(el("ul", { className: "rem-list" }, ...items), form, add);
@@ -144,6 +191,10 @@
       el("p", { className: "rem-note", textContent: "If Pivo is closed, your phone notifies you up to 3 times, about 5 minutes apart, until you tap Done. It uses the phone’s own sound. Your chosen sound plays when you open the notification, or while Pivo is open." }),
       el("div", { className: "rem-row" }, el("button", { type: "submit", className: "rem-save", textContent: "Save" }), listen, cancel));
 
+    const values = () => JSON.stringify([name.value, time.value, sound.value, days.map(b => b.getAttribute("aria-pressed"))]);
+    let before = "";
+    form.changed = () => values() !== before;
+    form.cancel = cancel.onclick;
     form.edit = r => {
       id = r?.id || null;
       name.value = r?.name || "";
@@ -152,6 +203,8 @@
       days.forEach(b => b.setAttribute("aria-pressed", String(!r || r.days.includes(b.dataset.day))));
       form.hidden = false;
       showSong();
+      before = values();
+      openForm = form;
       name.focus();
     };
     form.onsubmit = async e => {
@@ -167,6 +220,7 @@
   }
 
   function render() {
+    if (openForm) { PivoAlarm.stop(); openForm = null; }
     boxes.forEach(box => {
       const kind = box.dataset.reminders;
       const list = data.reminders.filter(r => r.kind === kind);

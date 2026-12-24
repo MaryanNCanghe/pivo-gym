@@ -16,9 +16,12 @@ def save_user_profile(sender, instance, **kwargs):
 
 @receiver(post_save, sender=Comment)
 def notify_on_comment(sender, instance, created, **kwargs):
-    if created and instance.user != instance.post.user:
-        Notification.objects.create(
-            recipient=instance.post.user,
-            sender=instance.user,
-            post=instance.post,
-        )
+    if not created:
+        return
+    post, author = instance.post, instance.user
+    answered = instance.parent.user if instance.parent else None
+    if answered and answered != author:
+        Notification.objects.create(recipient=answered, sender=author, post=post, text='replied to your comment')
+    # One notification is enough when the comment answered is the post owner's own
+    if post.user != author and post.user != answered:
+        Notification.objects.create(recipient=post.user, sender=author, post=post)

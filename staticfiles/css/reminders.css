@@ -4,6 +4,10 @@ main > .section:has(> .reminders-page) { background: none; border: 0; box-shadow
 .reminders-page .section { padding: 1.5rem; margin-bottom: 1.25rem; border-radius: 22px; }
 .reminders-page .card-title { margin: 0 0 .75rem; font-size: 1.2rem; }
 
+.rem-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; color: var(--pebble); font: inherit; }
+.rem-head span { flex: none; font-weight: 700; color: var(--olive); }
+.rem-new { display: flex; gap: .6rem; }
+.rem-new[hidden] { display: none; }
 .rem-list { list-style: none; margin: 0 0 .75rem; padding: 0; }
 .rem-list li { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid var(--border); }
 .rem-info { flex: 1; min-width: 0; padding: 0; border: 0; background: none; text-align: left; color: var(--pebble); font: inherit; }
@@ -28,4 +32,4 @@ main > .section:has(> .reminders-page) { background: none; border: 0; box-shadow
 .rem-days button[aria-pressed="true"] { background: var(--olive); border-color: var(--olive); color: #fff; }
 .rem-row { display: flex; flex-wrap: wrap; gap: .6rem; }
 .rem-save { min-height: 44px; padding: 0 1.4rem; border: 0; border-radius: 999px; background: var(--olive); color: #fff; font-weight: 700; }
-.rem-list button:focus-visible, .rem-add:focus-visible, .rem-form button:focus-visible, .rem-switch:focus-visible { outline: 3px solid var(--pebble); outline-offset: 2px; }
+.rem-head:focus-visible, .rem-list button:focus-visible, .rem-add:focus-visible, .rem-form button:focus-visible, .rem-switch:focus-visible { outline: 3px solid var(--pebble); outline-offset: 2px; }

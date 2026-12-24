@@ -1,0 +1,137 @@
+<section class="section recipe-book" id="recipe-book">
+  <header class="book-header">
+    <span class="book-icon" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.4 5 8 4.5 3.5 4.5v13.5c4.5 0 6.9.5 8.5 2 1.6-1.5 4-2 8.5-2V4.5c-4.5 0-6.9.5-8.5 2z"/><path d="M12 6.5V20"/></svg>
+    </span>
+    <div class="book-heading">
+      <h2 class="book-title">Recipes Book</h2>
+      <p class="book-subtitle">{% if user_recipes %}{{ user_recipes|length }} saved recipe{{ user_recipes|length|pluralize }}{% else %}Your own favourites, all in one place{% endif %}</p>
+    </div>
+    <button class="book-add" id="addRecipeToggle" type="button" aria-expanded="false" aria-controls="addRecipeForm">＋ Add Recipe</button>
+  </header>
+
+  <form id="addRecipeForm" method="post" enctype="multipart/form-data"
+        action="{% url 'add_recipe' %}" hidden>
+    {% csrf_token %}
+    <label class="book-field">Recipe name
+      <input class="form-control" name="name" maxlength="200" placeholder="e.g. Grandma's chicken soup" required>
+    </label>
+
+    <div class="add-recipe-grid">
+      <label class="book-field">Meal
+        <select class="form-control" name="meal_type" required>
+          <option value="breakfast">Breakfast</option>
+          <option value="lunch">Lunch</option>
+          <option value="dinner">Dinner</option>
+          <option value="snack">Snack</option>
+          <option value="pre_training">Pre-Training</option>
+          <option value="post_training">Post-Training</option>
+        </select>
+      </label>
+      <label class="book-field">Goal
+        <select class="form-control" name="goal">
+          <option value="">Any goal</option>
+          <option value="lose">Lose Weight</option>
+          <option value="maintain">Maintain</option>
+          <option value="gain">Gain Weight</option>
+        </select>
+      </label>
+    </div>
+
+    <label class="book-field">Short description <small>optional</small>
+      <input class="form-control" name="description">
+    </label>
+    <label class="book-field">Ingredients <small>one per line</small>
+      <textarea class="form-control" name="ingredients" rows="4" required></textarea>
+    </label>
+    <label class="book-field">Instructions <small>optional</small>
+      <textarea class="form-control" name="instructions" rows="4"></textarea>
+    </label>
+
+    <div class="add-recipe-macros">
+      <label class="book-field">Calories
+        <input class="form-control" name="calories" type="number" inputmode="numeric" placeholder="kcal" min="0">
+      </label>
+      <label class="book-field">Protein
+        <input class="form-control" name="protein_g" type="number" inputmode="decimal" placeholder="g" min="0" step="0.1">
+      </label>
+      <label class="book-field">Carbs
+        <input class="form-control" name="carbs_g" type="number" inputmode="decimal" placeholder="g" min="0" step="0.1">
+      </label>
+      <label class="book-field">Fat
+        <input class="form-control" name="fat_g" type="number" inputmode="decimal" placeholder="g" min="0" step="0.1">
+      </label>
+    </div>
+
+    <label class="book-field">Photo <small>optional</small>
+      <input class="form-control" type="file" name="image" accept="image/*">
+    </label>
+
+    <div class="book-form-actions">
+      <button type="button" class="book-cancel" id="addRecipeCancel">Cancel</button>
+      <button type="submit" class="book-save">Save Recipe</button>
+    </div>
+  </form>
+
+  {% if user_recipes %}
+    <div class="recipe-scroll-wrap mt-3">
+    <div class="recipe-grid">
+      {% for r in user_recipes %}
+      <div class="recipe-card" data-goal="{{ r.goal }}" data-meal="{{ r.meal_type }}">
+        {% if r.cover_url %}
+          <img src="{{ r.cover_url }}" alt="{{ r.name }}" loading="lazy">
+        {% else %}
+          <div class="recipe-no-photo" aria-hidden="true">🍽️</div>
+        {% endif %}
+        <div class="recipe-card-body">
+          <div class="recipe-badges">
+            {% if r.goal %}
+              <span class="goal-badge goal-{{ r.goal }}">{{ r.get_goal_display }}</span>
+            {% endif %}
+            <span class="meal-badge">{{ r.get_meal_type_display }}</span>
+          </div>
+          <h4 class="recipe-name">{{ r.name }}</h4>
+          {% if r.description %}
+            <p class="recipe-desc text-muted-pivo">{{ r.description }}</p>
+          {% endif %}
+          <div class="recipe-macros">
+            {% if r.calories %}<span>{{ r.calories }} kcal</span>{% endif %}
+            {% if r.protein_g %}<span>P {{ r.protein_g }}g</span>{% endif %}
+            {% if r.carbs_g %}<span>C {{ r.carbs_g }}g</span>{% endif %}
+            {% if r.fat_g %}<span>F {{ r.fat_g }}g</span>{% endif %}
+          </div>
+          <div class="d-flex gap-2 mt-2 flex-wrap">
+            <button class="expand-btn btn-outline-min" type="button">See recipe ›</button>
+            <button class="log-recipe-btn btn-primary-min" data-url="{% url 'log_recipe_as_meal' r.pk %}" type="button" style="font-size:.78rem;padding:.3rem .7rem;">＋ Add to Meals</button>
+          </div>
+        </div>
+        <div class="recipe-expand" hidden>
+          {% if r.ingredients %}
+            <h5 class="expand-heading">Ingredients</h5>
+            <ul class="expand-list">
+              {% for line in r.ingredients.splitlines %}
+                {% if line %}<li>{{ line }}</li>{% endif %}
+              {% endfor %}
+            </ul>
+          {% endif %}
+          {% if r.instructions %}
+            <h5 class="expand-heading">Instructions</h5>
+            <p class="expand-text">{{ r.instructions|linebreaksbr }}</p>
+          {% endif %}
+        </div>
+        <form method="post" action="{% url 'delete_recipe' r.pk %}" class="user-recipe-delete">
+          {% csrf_token %}
+          <button type="submit" class="delete-recipe-btn" title="Delete recipe" aria-label="Delete {{ r.name }}">&times;</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    </div>
+  {% else %}
+    <div class="book-empty">
+      <span class="book-empty-plate" aria-hidden="true">🍓</span>
+      <p class="book-empty-title">Your first page is waiting</p>
+      <p class="book-empty-text">Save a recipe you love and it will be here whenever you need it.</p>
+    </div>
+  {% endif %}
+</section>

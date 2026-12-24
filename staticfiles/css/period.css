@@ -31,22 +31,32 @@ main > .section:has(> .cycle-page) { background: none; border: 0; box-shadow: no
 .cycle-page .cycle-status { text-align: center; background: linear-gradient(180deg, #fdeaf2, #fff 75%); }
 .cycle-status > p { max-width: 30rem; margin-inline: auto; }
 .cycle-ring {
-  --ring: #e58ab0;
-  width: 250px; height: 250px; margin: .5rem auto 1.25rem;
-  border-radius: 50%; border: 14px solid transparent;
+  --size: 250px; --band: 14px;
+  position: relative; width: var(--size); height: var(--size); margin: .5rem auto 1.25rem;
+  border-radius: 50%; border: var(--band) solid transparent;
   background:
     linear-gradient(#fff, #fff) padding-box,
-    conic-gradient(var(--ring) var(--progress, 0deg), #f9dce8 0) border-box;
+    conic-gradient(var(--segments, #fbe6ef, #fbe6ef)) border-box;
   box-shadow: 0 12px 34px rgba(201, 58, 120, .16);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 1rem; color: var(--pebble);
 }
 .cycle-ring strong { font-family: var(--serif); font-size: 2.2rem; font-weight: 600; line-height: 1.2; }
 .cycle-label, .cycle-sub { font-size: 1rem; font-weight: 600; color: var(--muted); }
-[data-phase="period"] .cycle-ring { --ring: var(--period); }
-[data-phase="late"] .cycle-ring { --ring: #f0b3cb; }
-[data-phase="fertile"] .cycle-ring { --ring: #c4a3dc; }
-[data-phase="ovulation"] .cycle-ring { --ring: #8a55ab; }
+.cycle-next { margin-top: .25rem; font-size: .92rem; font-weight: 600; color: #c2306e; }
+.cycle-next:empty { display: none; }
+[data-phase="period"] .cycle-next, [data-phase="fertile"] .cycle-next,
+[data-phase="luteal"] .cycle-next { color: #76508f; }
+[data-phase="fertile"] .cycle-ring strong, [data-phase="ovulation"] .cycle-ring strong { color: #633a80; }
+/* Today, a dot on the ring */
+.cycle-ring.has-today::after {
+  --dot: calc(var(--band) + 8px);
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: var(--dot); height: var(--dot); margin: calc(var(--dot) / -2);
+  border-radius: 50%; background: #fff; border: 4px solid var(--pebble); box-sizing: border-box;
+  box-shadow: 0 2px 6px rgba(107, 40, 72, .3);
+  transform: rotate(var(--today)) translateY(calc((var(--size) - var(--band)) / -2));
+}
 
 .cycle-open { margin: 1rem 0 0; }
 
@@ -128,9 +138,10 @@ main > .section:has(> .cycle-page) { background: none; border: 0; box-shadow: no
   .cycle-day { min-height: 40px; padding: 3px 5px; border-radius: 8px; font-size: .78rem; }
   .cycle-day.today { padding: 2px 4px; }
   .cycle-day.logged::after { right: 4px; bottom: 4px; width: 4px; height: 4px; }
-  .cycle-ring { width: 176px; height: 176px; border-width: 9px; margin: 0 auto 1rem; padding: .5rem; }
+  .cycle-ring { --size: 204px; --band: 12px; margin: 0 auto 1rem; padding: .5rem; }
   .cycle-ring strong { font-size: 1.5rem; text-align: center; }
   .cycle-label, .cycle-sub { font-size: .88rem; }
+  .cycle-next { font-size: .84rem; }
   .cycle-page .cycle-cal-head .card-title { font-size: 1.35rem; }
   #cycleStatus, #cycleStatus ~ .section { padding: 1.25rem; }
 }

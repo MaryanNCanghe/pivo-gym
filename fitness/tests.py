@@ -11,7 +11,8 @@ from django.utils import timezone
 from . import foods
 from .cycle import analyse, usable_lengths
 from .models import (
-    Challenge, CustomExercise, CycleDay, DailySummary, MealEntry, Profile, Recipe, Reminder, Workout,
+    WorkoutSession, Challenge, Comment, CustomExercise, CycleDay, DailySummary, MealEntry, Notification, Post,
+    Profile, Recipe, Reminder, Workout,
 )
 
 
@@ -100,6 +101,14 @@ class MealTests(PivoTestCase):
         self.assertEqual(self.client.post(f"/recipes/{mine.pk}/log/").status_code, 200)
         day = self.client.get("/meals/day/").json()
         self.assertEqual((day["summary"]["calories"], day["meals"][0]["name"]), (320, "Soup"))
+
+    def test_recipes_book_opens_on_own_recipes(self):
+        Recipe.objects.create(user=self.user, name="Grandma soup", meal_type="lunch")
+        self.assertContains(self.client.get("/meals/"), "/recipes/?book=1")
+        page = self.client.get("/recipes/?book=1").content.decode()
+        self.assertLess(page.index("Grandma soup"), page.index("defaultGrid"))
+        page = self.client.get("/recipes/").content.decode()
+        self.assertGreater(page.index("Grandma soup"), page.index("defaultGrid"))
 
     def test_cannot_log_someone_elses_recipe(self):
         other = User.objects.create_user("other", password="pass12345")
@@ -217,6 +226,13 @@ class WorkoutTests(PivoTestCase):
         self.assertEqual(self.post_json(url, self.payload).status_code, 200)
         self.assertEqual(w.exercises.count(), 2)
 
+    def test_dashboard_average_counts_every_session(self):
+        today = timezone.localdate()
+        for days_ago, minutes in [(0, 30), (0, 60), (1, 30), (2, 0), (40, 200)]:
+            WorkoutSession.objects.create(user=self.user, date=today - timedelta(days=days_ago), duration_minutes=minutes)
+        data = self.client.get("/api/dashboard/month/").json()
+        self.assertEqual([data[k] for k in ("avgPerSession", "avgPerDay", "sessions", "workoutDays")], [40, 60, 4, 3])
+
     def test_seed_and_search(self):
         call_command("seed_exercises", verbosity=0)
         self.assertEqual(CustomExercise.objects.count(), 873)
@@ -232,6 +248,24 @@ class CommunityTests(PivoTestCase):
             self.assertEqual(self.post_json("/api/challenges/", bad).status_code, 400)
         self.assertEqual(self.post_json("/api/challenges/", {"title": "Run", "end_date": "2030-01-02"}).status_code, 200)
         self.assertEqual(Challenge.objects.get().end_date, date(2030, 1, 2))
+
+    def test_replies_form_threads(self):
+        ann = User.objects.create_user("ann", password="pass12345")
+        bob = User.objects.create_user("bob", password="pass12345")
+        post = Post.objects.create(user=ann, content="Hi")
+        url = f"/api/posts/{post.pk}/comments/"
+        first = Comment.objects.create(post=post, user=bob, content="Nice")
+        Notification.objects.all().delete()
+
+        reply = self.post_json(url, {"content": "Agreed", "parent": first.pk}).json()["comment"]
+        self.assertEqual((reply["parent"], reply["reply_to"]), (first.pk, "bob"))
+        self.assertEqual([c["parent"] for c in self.client.get(url).json()["comments"]], [None, first.pk])
+        self.assertEqual({(n.recipient, n.text) for n in Notification.objects.all()},
+                         {(bob, "replied to your comment"), (ann, "")})
+
+        elsewhere = Comment.objects.create(post=Post.objects.create(user=ann, content="Other"), user=bob, content="x")
+        for parent in (elsewhere.pk, 99999, "x", [1]):
+            self.assertEqual(self.post_json(url, {"content": "No", "parent": parent}).status_code, 404)
 
     def test_bad_page_number(self):
         self.assertEqual(self.client.get("/api/posts/?page=x").status_code, 200)

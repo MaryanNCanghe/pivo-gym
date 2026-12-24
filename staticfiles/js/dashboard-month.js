@@ -57,17 +57,29 @@ function initWeightEdit() {
   });
 }
 
-async function loadMonthlyChart() {
-  if (typeof Chart === "undefined") return;
+function showAverageWorkout(data) {
+  const el = id => document.getElementById(id);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (!data.sessions) return;
 
+  const total = `${plural(data.sessions, "session")} on ${plural(data.workoutDays, "day")} (last 30 days)`;
+  if (data.avgPerSession) {
+    el("avg-workout-duration").textContent = `${data.avgPerSession} min`;
+    el("avg-workout-days").textContent = `${data.avgPerDay} min per workout day · ${total}`;
+  } else {
+    // Days were marked complete without the timer, so there are no minutes to average
+    el("avg-workout-duration").textContent = plural(data.workoutDays, "day");
+    el("avg-workout-unit").textContent = "marked in the last 30 days";
+    el("avg-workout-days").textContent = "Tap Start Session when you train to see your minutes";
+  }
+}
+
+async function loadMonthlyChart() {
   try {
     const res = await fetch("/api/dashboard/month/", { cache: "no-store" });
     const data = await res.json();
-
-    const avgEl = document.getElementById("avg-workout-duration");
-    if (avgEl && data.avgDuration) {
-      avgEl.textContent = `${data.avgDuration} min`;
-    }
+    showAverageWorkout(data);
+    if (typeof Chart === "undefined") return;
 
     const canvas = document.getElementById("dashboardChart");
     if (!canvas) return;

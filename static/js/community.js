@@ -217,7 +217,7 @@ document.addEventListener("DOMContentLoaded", () => {
     tapArea.textContent = "View post";
     tapArea.addEventListener("click", e => {
       e.stopPropagation();
-      openPostModal(post.id, csrftoken, post);
+      openPostModal(post.id, post, commentBtn);
     });
     card.appendChild(tapArea);
 
@@ -258,7 +258,12 @@ document.addEventListener("DOMContentLoaded", () => {
       commentsSection.hidden = !commentsSection.hidden;
       if (!commentsSection.hidden && !commentsLoaded) {
         commentsLoaded = true;
-        await loadComments(post.id, commentsSection, commentBtn);
+        try {
+          await loadComments(post.id, commentsSection, commentBtn);
+        } catch {
+          commentsLoaded = false;
+          commentsSection.innerHTML = '<div class="comm-loading" style="padding:.5rem 0">Couldn\'t load the comments. Tap again to retry.</div>';
+        }
       }
     });
 
@@ -275,64 +280,134 @@ document.addEventListener("DOMContentLoaded", () => {
     return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`;
   }
 
-  // ── Load comments for a post ────────────────────────────────────
+  // ── Comment threads ─────────────────────────────────────────────
+  const REPLIES_SHOWN = 2;
+
   async function loadComments(postId, section, commentBtn) {
     section.innerHTML = '<div class="comm-loading" style="padding:.5rem 0">Loading…</div>';
     const res = await fetch(`/api/posts/${postId}/comments/`);
+    if (!res.ok) throw new Error();
     const data = await res.json();
     section.innerHTML = "";
-
-    data.comments.forEach(c => section.appendChild(buildComment(c)));
-
-    // Comment input row
-    const inputRow = document.createElement("div");
-    inputRow.className = "comm-comment-input-row";
-    const input = document.createElement("input");
-    input.className = "comm-comment-input";
-    input.placeholder = "Write a comment…";
-    input.type = "text";
-    const sendBtn = document.createElement("button");
-    sendBtn.className = "comm-comment-send";
-    sendBtn.title = "Send";
-    sendBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
-
-    const send = async () => {
-      const text = input.value.trim();
-      if (!text) return;
-      sendBtn.disabled = true;
-      const res = await fetch(`/api/posts/${postId}/comments/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken },
-        body: JSON.stringify({ content: text }),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        input.value = "";
-        inputRow.before(buildComment(data.comment));
-        // Update comment count on button
-        const countEl = commentBtn.querySelector("span");
-        if (countEl) countEl.textContent = parseInt(countEl.textContent || "0") + 1;
-      }
-      sendBtn.disabled = false;
-    };
-
-    sendBtn.addEventListener("click", send);
-    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); send(); } });
-    inputRow.appendChild(input);
-    inputRow.appendChild(sendBtn);
-    section.appendChild(inputRow);
+    buildThreads(postId, data.comments, section, commentBtn);
   }
 
-  function buildComment(c) {
+  // Every comment starts a thread; all answers inside it hang on one line under it
+  function buildThreads(postId, comments, section, commentBtn) {
+    const threads = new Map(); // comment id -> its thread
+
+    function add(c, isNew) {
+      let thread = threads.get(c.parent);
+      const isReply = !!thread;
+      if (!isReply) {
+        thread = document.createElement("div");
+        thread.className = "comm-thread";
+        section.insertBefore(thread, mainRow);
+      }
+      threads.set(c.id, thread);
+      const el = buildComment(c, isReply && c.parent !== thread.rootId);
+      if (!isReply) thread.rootId = c.id;
+      thread.appendChild(el);
+      el.querySelector(".comm-reply-btn").addEventListener("click", () => openReply(c, el));
+      if (isNew) showAll(thread);
+      else fold(thread);
+    }
+
+    function fold(thread) {
+      const replies = [...thread.querySelectorAll(".comm-comment")].slice(1);
+      const extra = replies.slice(REPLIES_SHOWN);
+      if (!extra.length) return;
+      extra.forEach(el => { el.hidden = true; });
+      let more = thread.querySelector(".comm-more");
+      if (!more) {
+        more = document.createElement("button");
+        more.type = "button";
+        more.className = "comm-more";
+        more.addEventListener("click", () => showAll(thread));
+      }
+      more.textContent = `View ${extra.length} more ${extra.length === 1 ? "reply" : "replies"}`;
+      thread.appendChild(more);
+    }
+
+    function showAll(thread) {
+      thread.querySelectorAll(".comm-comment").forEach(el => { el.hidden = false; });
+      thread.querySelector(".comm-more")?.remove();
+    }
+
+    function openReply(c, el) {
+      const open = section.querySelector(".comm-reply-row");
+      const same = open?.previousElementSibling === el;
+      open?.remove();
+      if (same) return; // tapping Reply again closes it
+      const row = buildInput(`Reply to ${c.user.username}…`, c.id, () => row.remove());
+      row.classList.add("comm-reply-row");
+      el.after(row);
+      row.querySelector("input").focus();
+    }
+
+    function buildInput(placeholder, parent, done) {
+      const row = document.createElement("div");
+      row.className = "comm-comment-input-row";
+      const input = document.createElement("input");
+      input.className = "comm-comment-input";
+      input.placeholder = placeholder;
+      input.setAttribute("aria-label", placeholder);
+      input.type = "text";
+      const sendBtn = document.createElement("button");
+      sendBtn.className = "comm-comment-send";
+      sendBtn.type = "button";
+      sendBtn.title = "Send";
+      sendBtn.setAttribute("aria-label", "Send");
+      sendBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
+      const error = document.createElement("small");
+      error.className = "comm-comment-error";
+      error.setAttribute("role", "alert");
+
+      const send = async () => {
+        const text = input.value.trim();
+        if (!text || sendBtn.disabled) return;
+        sendBtn.disabled = true;
+        error.textContent = "";
+        try {
+          const res = await fetch(`/api/posts/${postId}/comments/`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken },
+            body: JSON.stringify({ content: text, parent }),
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error();
+          input.value = "";
+          done?.();
+          add(data.comment, true);
+          const countEl = commentBtn?.querySelector("span");
+          if (countEl) countEl.textContent = parseInt(countEl.textContent || "0") + 1;
+        } catch {
+          error.textContent = "Couldn't send, try again";
+        }
+        sendBtn.disabled = false;
+      };
+      sendBtn.addEventListener("click", send);
+      input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); send(); } });
+      row.append(input, sendBtn, error);
+      return row;
+    }
+
+    const mainRow = buildInput("Write a comment…", null);
+    section.appendChild(mainRow);
+    comments.forEach(c => add(c, false));
+  }
+
+  function buildComment(c, showName) {
     const wrap = document.createElement("div");
     wrap.className = "comm-comment";
-    wrap.appendChild(buildAvatar(c.user, 28, "comm-comment-avatar"));
+    wrap.appendChild(buildAvatar(c.user, 32, "comm-comment-avatar"));
     const body = document.createElement("div");
     body.className = "comm-comment-body";
     body.innerHTML = `
       <span class="comm-comment-user">${esc(c.user.username)}</span>
       <span class="comm-comment-time">${esc(c.time_ago)}</span>
-      <div class="comm-comment-text">${esc(c.content)}</div>
+      <div class="comm-comment-text">${showName ? `<span class="comm-mention">@${esc(c.reply_to)}</span> ` : ""}${esc(c.content)}</div>
+      <button type="button" class="comm-reply-btn" aria-label="Reply to ${esc(c.user.username)}">Reply</button>
     `;
     wrap.appendChild(body);
     return wrap;
@@ -382,7 +457,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ── Post detail modal ───────────────────────────────────────────
-  async function openPostModal(postId, csrf, postSnap) {
+  async function openPostModal(postId, postSnap, commentBtn) {
     const modal = document.getElementById("postModal");
     const content = document.getElementById("postModalContent");
     content.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--muted);">Loading…</div>';
@@ -429,40 +504,9 @@ document.addEventListener("DOMContentLoaded", () => {
       hr.style.cssText = "border:none;border-top:1px solid var(--border);margin:.75rem 0;";
       content.appendChild(hr);
 
-      // Comments
       const commWrap = document.createElement("div");
-      commentsData.comments.forEach(c => commWrap.appendChild(buildComment(c)));
       content.appendChild(commWrap);
-
-      // Comment input
-      const inputRow = document.createElement("div");
-      inputRow.className = "comm-comment-input-row";
-      inputRow.style.marginTop = ".5rem";
-      const input = document.createElement("input");
-      input.className = "comm-comment-input";
-      input.placeholder = "Write a comment…";
-      input.type = "text";
-      const sendBtn = document.createElement("button");
-      sendBtn.className = "comm-comment-send";
-      sendBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
-      const send = async () => {
-        const text = input.value.trim();
-        if (!text) return;
-        sendBtn.disabled = true;
-        const res = await fetch(`/api/posts/${postId}/comments/`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
-          body: JSON.stringify({ content: text }),
-        });
-        const d = await res.json();
-        if (d.ok) { input.value = ""; inputRow.before(buildComment(d.comment)); }
-        sendBtn.disabled = false;
-      };
-      sendBtn.addEventListener("click", send);
-      input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); send(); } });
-      inputRow.appendChild(input);
-      inputRow.appendChild(sendBtn);
-      content.appendChild(inputRow);
+      buildThreads(postId, commentsData.comments, commWrap, commentBtn);
 
     } catch {
       content.innerHTML = '<p style="padding:1rem;color:var(--muted);">Failed to load post.</p>';
