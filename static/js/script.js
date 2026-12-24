@@ -6,6 +6,10 @@ if (!window.$$) {
   window.$$ = (sel) => document.querySelectorAll(sel);
 }
 
+// Tells the server the user's time zone, so days change at their midnight
+document.cookie = `tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || "")}` +
+  "; path=/; max-age=31536000; samesite=lax";
+
 function getCSRFToken() {
   const cookie = document.cookie
     .split("; ")

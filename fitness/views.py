@@ -36,7 +36,7 @@ from .cycle import summary_text
 from .cycle_views import cycle_data
 from .utils import get_daily_goal, profile_complete
 from .models import (
-    MealEntry, DailyGoal, DailySummary, StepSample, update_today_summary,
+    MealEntry, DailyGoal, DailySummary, StepSyncKey, set_day_steps, update_today_summary,
     WorkoutSession, Workout, WorkoutExercise, ExerciseSet, Post, Comment,
     Notification, Challenge, ChallengeParticipant,
 )
@@ -299,7 +299,14 @@ def steps(request: HttpRequest) -> HttpResponse:
     goal = get_daily_goal(request.user)
     summary = DailySummary.objects.filter(user=request.user, date=today).first()
 
+    sync = StepSyncKey.objects.filter(user=request.user).first()
+    zone = timezone.get_current_timezone_name()
+    if sync and "tz" in request.COOKIES and sync.time_zone != zone:  # the user travelled
+        sync.time_zone = zone
+        sync.save(update_fields=["time_zone"])
+
     return render(request, "fitness/steps.html", {
+        "sync": sync,
         "steps_today": summary.steps if summary else 0,
         "steps_goal": goal.steps or 10000,
     })
@@ -563,17 +570,7 @@ def steps_add_manual(request):
         steps_val = _number(payload.get("add" if adding else "steps"), cast=int)
     except ValueError as e:
         return JsonResponse({"error": str(e)}, status=400)
-    now = timezone.now()
-
-    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    sample, created = StepSample.objects.get_or_create(
-        user=request.user, start=midnight,
-        defaults={"end": now, "steps": steps_val, "source": "manual"},
-    )
-    if not created:
-        StepSample.objects.filter(pk=sample.pk).update(
-            end=now, steps=models.F("steps") + steps_val if adding else steps_val)
-
+    set_day_steps(request.user, steps_val, add=adding)
     summary = update_today_summary(request.user)
 
     return JsonResponse({"ok": True, "steps": summary.steps})

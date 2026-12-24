@@ -100,6 +100,29 @@ class StepSample(models.Model):
     def __str__(self):
         return f"Steps({self.user}, {self.steps} @ {self.start}–{self.end}, src:{self.source})"
 
+def set_day_steps(user, steps, source="manual", add=False):
+    """Set today's steps from one source, or add to them."""
+    now = timezone.localtime()
+    sample = StepSample.objects.filter(user=user, source=source, start__date=now.date()).first()
+    if sample is None:
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        StepSample.objects.create(user=user, source=source, start=midnight, end=now, steps=steps)
+    else:
+        StepSample.objects.filter(pk=sample.pk).update(
+            end=now, steps=models.F("steps") + steps if add else steps)
+
+
+class StepSyncKey(models.Model):
+    """Lets a Shortcut on the user's iPhone send steps without logging in."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="step_sync")
+    key_hash = models.CharField(max_length=64, unique=True)
+    time_zone = models.CharField(max_length=64, default="UTC")
+    last_synced = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"Step sync for {self.user}"
+
+
 def update_today_summary(user, date=None):
     if date is None:
         date = timezone.localdate()
@@ -114,10 +137,11 @@ def update_today_summary(user, date=None):
     summary.carbs_g = agg["c"] or 0
     summary.fat_g = agg["f"] or 0
 
-    steps_today = StepSample.objects.filter(
-        user=user, start__date=today
-    ).aggregate(s=Sum("steps"))["s"] or 0
-    summary.steps = steps_today
+    # Apple Health already includes steps typed in or counted here, so never add the two
+    samples = StepSample.objects.filter(user=user, start__date=today)
+    apple = samples.filter(source="apple_health").aggregate(s=Sum("steps"))["s"] or 0
+    own = samples.exclude(source="apple_health").aggregate(s=Sum("steps"))["s"] or 0
+    summary.steps = max(apple, own)
 
     summary.save()
     return summary

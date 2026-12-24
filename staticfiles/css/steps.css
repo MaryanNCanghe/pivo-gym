@@ -157,3 +157,20 @@
 /* Walk counter */
 .walk-btn { width: 100%; max-width: 320px; min-height: 52px; border-radius: 999px; font-size: 1.05rem; }
 .walk-status { min-height: 1.6em; margin: .75rem 0 0; font-weight: 700; color: var(--pebble); }
+
+/* Apple Health */
+.sync-state { font-weight: 700; color: var(--pebble); }
+.sync-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.sync-actions > * { padding: .6rem 1.1rem; border-radius: 999px; }
+.sync-actions a, .sync-actions a:hover { color: #fff; }
+.sync-box { padding: 1rem; background: var(--ivory); border: 1px solid var(--border); border-radius: var(--radius); }
+.sync-box p { margin-bottom: .5rem; }
+.sync-copy { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; }
+.sync-copy:last-child { margin-bottom: 0; }
+.sync-copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--pebble); }
+.sync-copy button { flex: none; padding: .5rem .9rem; }
+.sync-help { margin-top: 1rem; }
+.sync-help summary { cursor: pointer; font-weight: 700; color: var(--olive); }
+.sync-help h4 { margin: 1rem 0 .5rem; font-size: 1rem; font-weight: 800; color: var(--pebble); }
+.sync-help ol { padding-left: 1.25rem; }
+.sync-help li { margin-bottom: .5rem; }

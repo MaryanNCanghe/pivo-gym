@@ -10,6 +10,7 @@
 
   <script src="{% static 'js/pedometer.js' %}" defer></script>
   <script src="{% static 'js/steps.js' %}" defer></script>
+  <script src="{% static 'js/health-sync.js' %}" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -45,6 +46,55 @@
   <p id="walkStatus" class="walk-status" role="status"></p>
 </section>
 
+<section class="section" id="healthSync">
+  <h3 class="card-title">Apple Health</h3>
+  {% if sync %}
+    <p class="sync-state">
+      {% if sync.last_synced %}✓ Connected. Last update: {{ sync.last_synced|date:"j M, H:i" }}
+      {% else %}Waiting for the first update from your iPhone.{% endif %}
+    </p>
+    <div class="sync-actions">
+      <a class="btn-primary-min" href="shortcuts://run-shortcut?name=Pivo%20Steps">Update now</a>
+      <button class="btn-outline-min" id="syncNewKey" type="button">New key</button>
+      <button class="btn-outline-min" id="syncDisconnect" type="button">Disconnect</button>
+    </div>
+  {% else %}
+    <p class="text-muted-pivo">Your iPhone counts your steps all day, even when it's locked. Connect it once and it can send the total to Pivo for you.</p>
+    <button class="btn-primary-min walk-btn" id="syncNewKey" type="button">Connect Apple Health</button>
+  {% endif %}
+  <p id="syncMessage" class="walk-status" role="status"></p>
+
+  <div id="syncKeyBox" class="sync-box" hidden>
+    <p><strong>Your private key.</strong> It is shown only now, so finish the setup before leaving this page. Don't share it.</p>
+    <div class="sync-copy"><code id="syncKey"></code><button class="btn-outline-min" type="button" data-copy="syncKey">Copy</button></div>
+    <p>Pivo's address:</p>
+    <div class="sync-copy"><code id="syncUrl"></code><button class="btn-outline-min" type="button" data-copy="syncUrl">Copy</button></div>
+  </div>
+
+  <details class="sync-help" id="syncHelp">
+    <summary>How to set it up on your iPhone</summary>
+    <p class="text-muted-pivo">Names can differ slightly between iOS versions.</p>
+    <h4>1. Make the shortcut</h4>
+    <ol>
+      <li>Open Apple's <strong>Shortcuts</strong> app, tap <strong>+</strong> and name it <strong>Pivo Steps</strong>.</li>
+      <li>Add <strong>Find Health Samples</strong>. Choose type <strong>Steps</strong>, and the filter <strong>Start Date is today</strong>. Set <strong>Group By</strong> to <strong>Day</strong>, so an Apple Watch isn't counted twice.</li>
+      <li>Add <strong>Calculate Statistics</strong> and choose <strong>Sum</strong>.</li>
+      <li>Add <strong>Get Contents of URL</strong> and paste Pivo's address. Open its options, then set Method to <strong>POST</strong> and Request Body to <strong>JSON</strong>.</li>
+      <li>Under JSON, add a <strong>Text</strong> field named <code>key</code> and paste your private key.</li>
+      <li>Add a <strong>Number</strong> field named <code>steps</code> and choose the result of Calculate Statistics.</li>
+      <li>Add <strong>Show Notification</strong> with the contents of the URL.</li>
+      <li>Tap <strong>▶</strong> and allow access. You should see your steps in a notification.</li>
+    </ol>
+    <h4>2. Make it run by itself</h4>
+    <ol>
+      <li>In Shortcuts, open <strong>Automation</strong>, tap <strong>+</strong> and choose <strong>Time of Day</strong>.</li>
+      <li>Pick a time when you're usually on your phone, <strong>Daily</strong> and <strong>Run Immediately</strong>.</li>
+      <li>Choose <strong>Pivo Steps</strong>. Repeat for other times, with one late in the evening.</li>
+    </ol>
+    <p class="text-muted-pivo">Apple may block health data while the iPhone is locked. If an update is missed, tap Update now. Pivo shows the higher of your Apple Health total and the steps you log here, never both added together.</p>
+  </details>
+</section>
+
 <section class="section">
   <h3 class="card-title">Log Steps</h3>
   <form id="stepsLogForm" class="goal-inline mt-2">
@@ -65,5 +115,6 @@
   <small class="text-muted-pivo d-block mt-1">
     Current goal: <strong id="stepsGoalOut">{{ steps_goal|default:10000 }}</strong> steps
   </small>
+  <small id="stepsGoalError" class="d-block mt-1" role="alert" hidden>Couldn't save your goal. Please try again.</small>
 </section>
 {% endblock %}

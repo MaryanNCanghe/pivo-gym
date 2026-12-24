@@ -127,6 +127,49 @@ class MealTests(PivoTestCase):
         self.assertEqual((egg["calories"], egg["portions"]), (130, [{"label": "1 large", "grams": 50}]))
         self.assertGreater(foods.rank(egg, "eggs"), foods.rank(food("Bagels, egg"), "eggs"))
 
+    def sync(self, key, steps):
+        from django.test import Client
+        return Client(enforce_csrf_checks=True).post(
+            "/api/steps/sync/", json.dumps({"key": key, "steps": steps}), content_type="application/json")
+
+    def test_apple_health_sync(self):
+        key = self.client.post("/api/steps/key/").json()["key"]
+        self.post_json("/steps/add/", {"steps": 1000})
+        self.assertContains(self.sync(key, 5432.4), "5,432 steps")   # the higher total, not the sum
+        self.assertContains(self.sync(key, 6000), "6,000 steps")     # replaces the earlier total
+        self.assertEqual(self.post_json("/steps/add/", {"add": 20}).json()["steps"], 6000)
+        self.assertEqual(self.sync(key, "").status_code, 400)
+        self.assertEqual(self.sync("wrong", 9000).status_code, 403)
+        self.assertEqual(self.client.post("/api/steps/sync/", "[]", content_type="application/json").status_code, 400)
+        self.assertContains(self.client.get("/steps/"), "Connected")
+
+        new = self.client.post("/api/steps/key/").json()["key"]
+        self.assertEqual(self.sync(key, 7000).status_code, 403)
+        self.client.post("/api/steps/key/delete/")
+        self.assertEqual(self.sync(new, 7000).status_code, 403)
+
+    def test_step_formats(self):
+        from .health_sync import parse_steps
+        for value, steps in [("5,432", 5432), ("5.432", 5432), ("5\u202f432", 5432), ("5432 count", 5432),
+                             ("5432,7", 5433), (0, 0)]:
+            self.assertEqual(parse_steps(value), steps)
+        for value in (None, "", "abc", True, -5, 10**9, float("nan"), [1]):
+            with self.assertRaises(ValueError):
+                parse_steps(value)
+
+    def test_day_follows_the_users_time_zone(self):
+        from datetime import datetime, timezone as tz
+        from unittest.mock import patch
+        self.client.cookies["tz"] = "Europe%2FParis"
+        with patch("django.utils.timezone.now", return_value=datetime(2026, 7, 1, 22, 30, tzinfo=tz.utc)):
+            self.post_json("/steps/add/", {"steps": 700})   # 00:30 on 2 July in Paris
+            key = self.client.post("/api/steps/key/").json()["key"]
+            self.sync(key, 800)
+        self.assertEqual(DailySummary.objects.get(user=self.user, steps=800).date, date(2026, 7, 2))
+        for bad in ("Nope", "../etc", "", "%00"):
+            self.client.cookies["tz"] = bad
+            self.assertEqual(self.client.get("/steps/").status_code, 200)
+
     def test_steps_invalid(self):
         self.assertEqual(self.post_json("/steps/add/", {"steps": "x"}).status_code, 400)
 

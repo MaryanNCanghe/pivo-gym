@@ -11,5 +11,6 @@ idna==3.11
 python-dotenv==1.2.1
 requests==2.32.5
 sqlparse==0.5.5
+tzdata==2025.2
 urllib3==2.6.3
 workoutx-sdk==0.1.0

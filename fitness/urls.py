@@ -1,6 +1,6 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
-from . import cycle_views, views
+from . import cycle_views, health_sync, views
 
 urlpatterns = [
     path("", views.index, name="index"),
@@ -56,6 +56,10 @@ urlpatterns = [
     path("meals/clear-today/", views.clear_today_meals, name="clear_today_meals"),
 
     path("steps/add/", views.steps_add_manual, name="steps_add_manual"),
+
+    path("api/steps/sync/", health_sync.sync_steps, name="sync_steps"),
+    path("api/steps/key/", health_sync.create_key, name="create_step_key"),
+    path("api/steps/key/delete/", health_sync.delete_key, name="delete_step_key"),
 
     path("ai/suggest/", views.ai_suggest, name="ai_suggest"),
 

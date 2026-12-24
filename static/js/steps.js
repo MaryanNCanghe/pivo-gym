@@ -7,6 +7,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const goalForm  = document.getElementById("stepsGoalForm");
   const stepsSaved = document.getElementById("stepsSaved");
 
+  const goalError = document.getElementById("stepsGoalError");
+
   if (!stepsEl) return;
 
   const csrf = () =>
@@ -25,6 +27,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const pct = Math.min(100, Math.round((stepsToday / Math.max(1, stepsGoal)) * 100));
     if (barEl) barEl.style.width = pct + "%";
+  }
+
+  let savedTimer;
+  function showSaved(text) {
+    stepsSaved.textContent = text;
+    stepsSaved.hidden = false;
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => { stepsSaved.hidden = true; }, 4000);
   }
 
   // Initial render from server-rendered values
@@ -47,13 +57,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (data.ok) {
         updateUI(data.steps, stepsGoal);
         input.value = "";
-        if (stepsSaved) {
-          stepsSaved.hidden = false;
-          setTimeout(() => { stepsSaved.hidden = true; }, 2000);
-        }
+        showSaved(data.steps > val ? "Saved ✓ Showing your higher Apple Health total." : "Saved ✓");
       }
-    } catch (err) {
-      console.error("Steps log error:", err);
+      else throw new Error(data.error);
+    } catch {
+      showSaved("Couldn't save your steps. Please try again.");
     }
   });
 
@@ -158,15 +166,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!val || val < 1000) return;
 
     try {
-      await fetch("/meals/goals/", {
+      const res = await fetch("/meals/goals/", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
         body: JSON.stringify({ steps: val }),
       });
+      if (!res.ok) throw new Error();
       updateUI(stepsToday, val);
       goalForm.reset();
-    } catch (err) {
-      console.error("Goal save error:", err);
+      goalError.hidden = true;
+    } catch {
+      goalError.hidden = false;
     }
   });
 });

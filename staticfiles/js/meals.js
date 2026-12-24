@@ -19,7 +19,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const csrftoken =
     document.cookie.match(/csrftoken=([^;]+)/)?.[1] || "";
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localISODate();
   datePicker.value = today;
 
   function drawDonut(dataset, empty = false) {
