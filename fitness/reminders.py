@@ -36,7 +36,7 @@ CONTACT = "https://pivo-gym.vercel.app"
 PUSH_HOSTS = ("fcm.googleapis.com", "updates.push.services.mozilla.com", ".push.apple.com", ".notify.windows.com")
 TEXTS = {
     Reminder.WATER: ("Time for water 💧", "Have a glass and log it in Pivo.", "/"),
-    Reminder.WORKOUT: ("Time to work out 💪", "Your workout is planned for today.", "/log-workout/"),
+    Reminder.WORKOUT: ("You have a workout today 💪", "Tap to see your workout and get ready.", "/log-workout/"),
 }
 
 

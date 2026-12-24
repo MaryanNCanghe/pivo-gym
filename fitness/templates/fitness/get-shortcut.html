@@ -1,0 +1,27 @@
+{% load static %}<!DOCTYPE html>
+{# Opened in Safari from the home-screen app, which can't download files itself #}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pivo Steps | PIVO</title>
+  <style>
+    body { margin: 0; min-height: 100vh; box-sizing: border-box; padding: 1.25rem; background: #fff0f7; color: #5a2a43; font: 600 1.05rem/1.5 system-ui, sans-serif; text-align: center; }
+    .back { display: block; text-align: left; color: #c2185b; }
+    main { max-width: 340px; margin: 14vh auto 0; }
+    h1 { margin: 0 0 1.25rem; font-size: 1.6rem; }
+    .get { display: block; padding: .9rem; border-radius: 999px; background: #e91e8c; color: #fff; font-weight: 800; text-decoration: none; }
+    ol { display: inline-block; margin: 1.5rem 0 0; padding-left: 1.4rem; text-align: left; }
+    small { display: block; margin-top: 1.5rem; } small a { color: #c2185b; }
+  </style>
+</head>
+<body>
+  <span class="back">↖ When done, tap ◀ Pivo up here</span>
+  <main>
+    <h1>Pivo Steps 👟</h1>
+    <a class="get" href="{{ shortcut_file }}">Download</a>
+    <ol><li>Open the download</li><li>Tap Add Shortcut</li><li>Go back and tap Connect</li></ol>
+    <small><a href="https://apps.apple.com/app/shortcuts/id915249334">Get Shortcuts app</a></small>
+  </main>
+</body>
+</html>

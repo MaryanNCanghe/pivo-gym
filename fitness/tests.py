@@ -160,6 +160,8 @@ class MealTests(PivoTestCase):
         self.assertEqual(self.sync(new, 7000).status_code, 403)
 
     def test_shortcut_download(self):
+        self.client.logout()   # Safari isn't logged in when the app is on the home screen
+        self.assertContains(self.client.get("/steps/get-shortcut/"), "/steps/shortcut/")
         res = self.client.get("/steps/shortcut/")
         self.assertTrue(res.content.startswith(b"AEA1"))   # signed by Apple's tool
         self.assertIn("Pivo Steps.shortcut", res["Content-Disposition"])
@@ -462,7 +464,10 @@ class ReminderTests(PivoTestCase):
         self.add(kind="workout", time="07:30")
         self.assertEqual(self.send(2026, 7, 1, 5, 30), [])
         Workout.objects.create(user=self.user, name="Push", days=["Wed"])
-        self.assertEqual(len(self.send(2026, 7, 1, 5, 50)), 1)
+        sent = self.send(2026, 7, 1, 5, 50)
+        self.assertEqual(len(sent), 1)
+        self.assertIn("see your workout", sent[0])
+        self.assertEqual(self.send(2026, 7, 2, 5, 30), [])   # Thursday has no workout
 
     def test_rejects_bad_and_foreign_data(self):
         for bad in ({"kind": "x", "time": "08:00"}, {"kind": "water"}, {"kind": "water", "time": "8am"},

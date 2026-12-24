@@ -5,6 +5,7 @@
   "use strict";
 
   const KEY = "pivo_steps_connected";   // per device, like the sensor permission
+  const ADDED = "pivo_shortcut_added";  // iPhone: the first of the two taps is done
   const UNSENT = "pivo_steps_unsent";
   const boxes = document.querySelectorAll("[data-step-counter]");
   const offBtn = document.getElementById("stepsOff");
@@ -14,6 +15,14 @@
   // ── iPhone ───────────────────────────────────────────────────
   function startIPhone() {
     const RUN = "shortcuts://run-shortcut?name=Pivo%20Steps";
+    const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+
+    // The home-screen app shows a downloaded file as a dead-end white page, so Pivo's own page opens in Safari
+    function openShortcut(url) {
+      const target = new URL(url, location.href);
+      location.href = installed && target.origin === location.origin ? `x-safari-${target.href}` : target.href;
+    }
+
     let away = false;   // the Shortcuts app was opened from here
 
     // The new total arrives while the user is in Shortcuts, so show it when they return
@@ -24,7 +33,6 @@
     boxes.forEach(box => {
       const main = box.querySelector("[data-connect]");
       const status = box.querySelector("[data-status]");
-      const link = box.querySelector("[data-link]");
       box.hidden = false;
 
       if (box.dataset.synced) {
@@ -33,22 +41,36 @@
         main.onclick = () => { away = true; location.href = RUN; };
         return;
       }
-      main.onclick = () => {
-        main.hidden = true;
-        box.querySelector("[data-setup]").hidden = false;
-      };
-      // Hands the key to the shortcut, which remembers it
-      link.onclick = async () => {
-        link.disabled = true;
+      // Second tap: hands the key to the shortcut, which remembers it
+      async function connect() {
+        main.disabled = true;
         try {
           const { key } = await jsonPost("/api/steps/key/");
           away = true;
           location.href = `${RUN}&input=text&text=${encodeURIComponent(key)}`;
-          status.textContent = "Opening Shortcuts. If it can't find the shortcut, do step 1 first.";
         } catch {
           status.textContent = "Couldn't connect. Please try again.";
         }
-        link.disabled = false;
+        main.disabled = false;
+      }
+
+      function showConnect() {
+        main.textContent = "Connect";
+        status.textContent = "Shortcut added? Tap Connect.";
+        box.querySelector("[data-help]").hidden = false;
+        main.onclick = connect;
+      }
+
+      box.querySelector("[data-again]").onclick = e => {
+        e.preventDefault();
+        openShortcut(box.dataset.shortcut);
+      };
+      if (localStorage.getItem(ADDED)) { showConnect(); return; }
+      // First tap: opens the shortcut, so the user can add it
+      main.onclick = () => {
+        localStorage.setItem(ADDED, "1");
+        showConnect();
+        openShortcut(box.dataset.shortcut);
       };
     });
 

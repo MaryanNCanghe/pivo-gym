@@ -7,6 +7,7 @@ from pathlib import Path
 
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -30,7 +31,7 @@ def page_context(request):
     if link and "tz" in request.COOKIES and link.time_zone != zone:  # the user travelled
         link.time_zone = zone
         link.save(update_fields=["time_zone"])
-    return {"steps_synced": link and link.last_synced, "shortcut_link": SHORTCUT_LINK, "shortcut_file": reverse("steps_shortcut")}
+    return {"steps_synced": link and link.last_synced, "shortcut_link": SHORTCUT_LINK, "shortcut_page": reverse("get_shortcut")}
 
 
 def _hash(key):
@@ -73,6 +74,12 @@ def create_key(request):
 def delete_key(request):
     StepSyncKey.objects.filter(user=request.user).delete()
     return JsonResponse({"ok": True})
+
+
+@require_GET
+def shortcut_page(request):
+    # Public: Safari doesn't share the home-screen app's login
+    return render(request, "fitness/get-shortcut.html", {"shortcut_file": reverse("steps_shortcut")})
 
 
 @require_GET

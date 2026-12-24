@@ -3,7 +3,7 @@
   "use strict";
 
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  const DEFAULTS = { water: ["10:00", "13:00", "16:00", "19:00"], workout: ["18:00"] };
+  const DEFAULTS = { water: ["10:00", "13:00", "16:00", "19:00"], workout: ["08:00"] };
   const boxes = document.querySelectorAll("[data-reminders]");
   let data = null;
 
@@ -121,7 +121,7 @@
     }
     if (kind === "workout") {
       const days = data.workout_days;
-      const note = el("p", { className: "rem-note", textContent: days.length ? `Sent on your workout days: ${days.join(", ")}.` : "No workout days yet. " });
+      const note = el("p", { className: "rem-note", textContent: days.length ? `Sent the same day you have a workout: ${days.join(", ")}.` : "No workout days yet. " });
       if (!days.length) note.append(el("a", { href: "/workouts/", textContent: "Add days to a workout" }), " to get these reminders.");
       box.append(note);
     }

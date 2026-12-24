@@ -1,9 +1,9 @@
 {# Shown and updated by step-counter.js #}
-<div class="step-counter" data-step-counter{% if steps_synced %} data-synced="{{ steps_synced|date:'j M, H:i' }}"{% endif %} hidden>
+<div class="step-counter" data-step-counter data-shortcut="{% firstof shortcut_link shortcut_page %}"{% if steps_synced %} data-synced="{{ steps_synced|date:'j M, H:i' }}"{% endif %} hidden>
   <button type="button" class="btn-primary-min step-connect" data-connect>Connect your steps</button>
-  <ol class="step-setup" data-setup hidden>
-    <li><a class="btn-outline-min step-connect" href="{% firstof shortcut_link shortcut_file %}">Add shortcut</a><small>Tap Add Shortcut, then come back to Pivo.</small></li>
-    <li><button type="button" class="btn-primary-min step-connect" data-link>Connect</button><small>Allow what your iPhone asks for.</small></li>
-  </ol>
   <p class="step-status" data-status role="status"></p>
+  <p class="step-help" data-help hidden>
+    <a href="{% firstof shortcut_link shortcut_page %}" data-again>Add shortcut again</a>
+    <a href="https://apps.apple.com/app/shortcuts/id915249334">Get Shortcuts app</a>
+  </p>
 </div>
