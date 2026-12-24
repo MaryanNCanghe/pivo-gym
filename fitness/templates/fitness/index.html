@@ -6,6 +6,7 @@
 {% block head %}
 
   <link rel="stylesheet" href="{% static 'css/home.css' %}">
+  <link rel="stylesheet" href="{% static 'css/period.css' %}">
 
   <link rel="preload" as="image" href="https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=1200">
   <link rel="preload" as="image" href="https://images.pexels.com/photos/1191403/pexels-photo-1191403.jpeg?auto=compress&cs=tinysrgb&w=1200">
@@ -14,6 +15,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script src="{% static 'js/calendar.js' %}" defer></script>
+<script src="{% static 'js/cycle-status.js' %}" defer></script>
 <script type="module" src="{% static 'js/home.js' %}"></script>
 {% endblock %}
 
@@ -57,6 +59,9 @@
         <small class="text-muted-pivo">0</small>
         <small class="text-muted-pivo" id="steps-goal-end">10,000</small>
       </div>
+
+      {% include "fitness/_step-counter.html" %}
+      <a class="steps-link" href="{% url 'steps' %}">Open Steps <span aria-hidden="true">›</span></a>
     </div>
   </div>
 
@@ -89,17 +94,16 @@
         <button type="button" id="addWaterBtn" class="btn btn-primary-min">+200ml</button>
         <button type="button" id="resetWaterBtn" class="btn btn-outline-min">Reset</button>
       </div>
+      <a class="steps-link" href="{% url 'reminders' %}">Set reminders <span aria-hidden="true">›</span></a>
     </div>
   </div>
 </section>
 
-<section class="section mt-4 d-flex justify-content-between align-items-center gap-3">
-  <div>
-    <h3 class="card-title m-0">Cycle</h3>
-    <p class="text-muted-pivo m-0">{{ cycle_summary }}</p>
+<div class="mt-4">
+  <div class="cycle-page">
+    {% include "fitness/_cycle-status.html" with calendar_link=True %}
   </div>
-  <a href="{% url 'period' %}" class="btn btn-primary-min">Open</a>
-</section>
+</div>
 
 <section class="section mt-4">
   <div id="pivoCarousel" class="carousel slide" data-bs-ride="carousel" data-bs-interval="2500">

@@ -1,0 +1,176 @@
+/* "Connect your steps", on the home and Steps pages.
+   iPhone: a ready-made Shortcut sends the all-day total from Apple Health.
+   Android: the motion sensor counts while Pivo is open. */
+(() => {
+  "use strict";
+
+  const KEY = "pivo_steps_connected";   // per device, like the sensor permission
+  const UNSENT = "pivo_steps_unsent";
+  const boxes = document.querySelectorAll("[data-step-counter]");
+  const offBtn = document.getElementById("stepsOff");
+  const isPhone = window.matchMedia("(pointer: coarse)").matches && "DeviceMotionEvent" in window;
+  let counting = false, unsaved = 0, saving = false, gotMotion = false, saveTimer = null, wakeLock = null;
+
+  // ── iPhone ───────────────────────────────────────────────────
+  function startIPhone() {
+    const RUN = "shortcuts://run-shortcut?name=Pivo%20Steps";
+    let away = false;   // the Shortcuts app was opened from here
+
+    // The new total arrives while the user is in Shortcuts, so show it when they return
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && away) location.reload();
+    });
+
+    boxes.forEach(box => {
+      const main = box.querySelector("[data-connect]");
+      const status = box.querySelector("[data-status]");
+      const link = box.querySelector("[data-link]");
+      box.hidden = false;
+
+      if (box.dataset.synced) {
+        main.textContent = "Update steps";
+        status.textContent = `✓ Connected. Last update: ${box.dataset.synced}`;
+        main.onclick = () => { away = true; location.href = RUN; };
+        return;
+      }
+      main.onclick = () => {
+        main.hidden = true;
+        box.querySelector("[data-setup]").hidden = false;
+      };
+      // Hands the key to the shortcut, which remembers it
+      link.onclick = async () => {
+        link.disabled = true;
+        try {
+          const { key } = await jsonPost("/api/steps/key/");
+          away = true;
+          location.href = `${RUN}&input=text&text=${encodeURIComponent(key)}`;
+          status.textContent = "Opening Shortcuts. If it can't find the shortcut, do step 1 first.";
+        } catch {
+          status.textContent = "Couldn't connect. Please try again.";
+        }
+        link.disabled = false;
+      };
+    });
+
+    if (offBtn && boxes[0]?.dataset.synced) {
+      offBtn.hidden = false;
+      offBtn.onclick = async () => {
+        if (!confirm("Stop receiving steps from your iPhone?")) return;
+        await jsonPost("/api/steps/key/delete/").catch(() => {});
+        location.reload();
+      };
+    }
+  }
+
+  if (/iPhone/.test(navigator.userAgent)) { startIPhone(); return; }
+
+  // ── Other phones ─────────────────────────────────────────────
+  function show(button, status) {
+    boxes.forEach(box => {
+      box.hidden = !button && !status;
+      box.querySelector("[data-connect]").hidden = !button;
+      box.querySelector("[data-connect]").textContent = button;
+      box.querySelector("[data-status]").textContent = status;
+    });
+    if (offBtn) offBtn.hidden = !counting;
+  }
+
+  // Steps not sent yet survive a page change, and go out from the next page
+  const keep = () => localStorage.setItem(UNSENT, JSON.stringify({ day: localISODate(), steps: unsaved }));
+
+  const pedometer = new Pedometer(n => {
+    unsaved += n;
+    keep();
+    const el = document.getElementById("steps-count");
+    if (el) showSteps(Number(el.dataset.steps) + n);
+  });
+
+  function onMotion(e) {
+    const a = e.accelerationIncludingGravity;
+    if (!a || a.x === null) return;
+    gotMotion = true;
+    pedometer.add(a.x, a.y, a.z, e.timeStamp);
+  }
+
+  async function save() {
+    if (!unsaved || saving) return;
+    saving = true;
+    const sent = unsaved;
+    try {
+      const res = await fetch("/steps/add/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRFToken() || "" },
+        body: JSON.stringify({ add: sent }),
+      });
+      if (!res.ok) throw new Error();
+      unsaved -= sent;
+      keep();
+    } catch { /* kept, and sent with the next save */ }
+    saving = false;
+  }
+
+  // On the Steps page the screen stays on, so a walk isn't cut short
+  async function keepAwake() {
+    if (!offBtn) return;
+    try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
+  }
+
+  function start() {
+    counting = true;
+    gotMotion = false;
+    pedometer.reset();
+    window.addEventListener("devicemotion", onMotion);
+    saveTimer = setInterval(save, 5000);
+    keepAwake();
+    show("", offBtn ? "✓ Counting. Keep this page open while you walk." : "✓ Counting while Pivo is open");
+    setTimeout(() => {
+      if (counting && !gotMotion) {
+        stop();
+        show("Try again", "Your phone isn't sharing its motion sensor. You can type your steps on the Steps page.");
+      }
+    }, 3000);
+  }
+
+  function stop() {
+    counting = false;
+    window.removeEventListener("devicemotion", onMotion);
+    clearInterval(saveTimer);
+    wakeLock?.release().catch(() => {});
+    wakeLock = null;
+    save();
+  }
+
+  if (!isPhone) {
+    if (offBtn) show("", "Open Pivo on your phone to count steps as you walk.");
+    return;
+  }
+
+  boxes.forEach(box => {
+    box.querySelector("[data-connect]").onclick = () => {
+      localStorage.setItem(KEY, "1");
+      start();
+    };
+  });
+  if (offBtn) offBtn.onclick = () => {
+    localStorage.removeItem(KEY);
+    stop();
+    show("Connect your steps", "");
+  };
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && counting) { pedometer.reset(); keepAwake(); }
+  });
+
+  try {
+    const kept = JSON.parse(localStorage.getItem(UNSENT));
+    if (kept?.steps && kept.day === localISODate()) {
+      unsaved = kept.steps;
+      const el = document.getElementById("steps-count");
+      if (el) showSteps(Number(el.dataset.steps) + unsaved);
+      save();
+    }
+  } catch {}
+
+  if (localStorage.getItem(KEY)) start();
+  else show("Connect your steps", "");
+})();

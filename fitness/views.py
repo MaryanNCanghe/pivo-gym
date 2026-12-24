@@ -31,13 +31,10 @@ except ImportError:
     google_genai = None
     genai_types = None
 
-from . import foods
-from .cycle import summary_text
-from .cycle_views import cycle_data
-from .health_sync import SHORTCUT_LINK
+from . import foods, health_sync, reminders
 from .utils import get_daily_goal, profile_complete
 from .models import (
-    MealEntry, DailyGoal, DailySummary, StepSyncKey, set_day_steps, update_today_summary,
+    MealEntry, DailyGoal, DailySummary, set_day_steps, update_today_summary,
     WorkoutSession, Workout, WorkoutExercise, ExerciseSet, Post, Comment,
     Notification, Challenge, ChallengeParticipant,
 )
@@ -279,11 +276,10 @@ def index(request: HttpRequest) -> HttpResponse:
     goal = get_daily_goal(request.user)
     summary = DailySummary.objects.filter(user=request.user, date=today).first()
 
-    cycle = cycle_data(request.user, today)
     return render(request, "fitness/index.html", {
-        "cycle_summary": summary_text(cycle["status"]),
         "steps_today": summary.steps if summary else 0,
         "steps_goal": goal.steps or 10000,
+        **health_sync.page_context(request),
     })
 
 @login_required
@@ -300,17 +296,10 @@ def steps(request: HttpRequest) -> HttpResponse:
     goal = get_daily_goal(request.user)
     summary = DailySummary.objects.filter(user=request.user, date=today).first()
 
-    sync = StepSyncKey.objects.filter(user=request.user).first()
-    zone = timezone.get_current_timezone_name()
-    if sync and "tz" in request.COOKIES and sync.time_zone != zone:  # the user travelled
-        sync.time_zone = zone
-        sync.save(update_fields=["time_zone"])
-
     return render(request, "fitness/steps.html", {
-        "sync": sync,
-        "shortcut_link": SHORTCUT_LINK,
         "steps_today": summary.steps if summary else 0,
         "steps_goal": goal.steps or 10000,
+        **health_sync.page_context(request),
     })
 
 @login_required
@@ -961,9 +950,9 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  // Never keep cycle data in the browser cache
+  // Never keep health data in the browser cache
   const path = new URL(e.request.url).pathname;
-  if (path.startsWith('/period/') || path.startsWith('/api/cycle/')) return;
+  if (['/period/', '/reminders/', '/api/cycle/', '/api/reminders/', '/steps/shortcut/'].some(p => path.startsWith(p))) return;
   e.respondWith(
     fetch(e.request)
       .then(resp => {
@@ -973,6 +962,20 @@ self.addEventListener('fetch', e => {
       })
       .catch(() => caches.match(e.request))
   );
+});
+
+self.addEventListener('push', e => {
+  const d = e.data.json();
+  e.waitUntil(self.registration.showNotification(d.title, {
+    body: d.body, tag: d.tag, icon: '/static/images/icon-192.png', data: d.url,
+    requireInteraction: true, renotify: true, vibrate: [300, 150, 300, 150, 300],
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window' }).then(open =>
+    open.length ? open[0].focus().then(w => w.navigate(e.notification.data)) : clients.openWindow(e.notification.data)));
 });
 """.strip()
     return HttpResponse(sw, content_type="application/javascript")
@@ -1154,17 +1157,20 @@ def api_post_comments(request, pk):
 @login_required
 @require_GET
 def api_notifications_count(request):
+    reminders.list_missed(request.user)
     count = Notification.objects.filter(recipient=request.user, is_read=False).count()
     return JsonResponse({'count': count})
 
 @login_required
 @require_GET
 def api_notifications(request):
+    reminders.list_missed(request.user)
     notifs = Notification.objects.filter(recipient=request.user).select_related('sender', 'post')[:20]
     data = [{
         'id': n.id,
-        'sender': n.sender.username,
-        'post_id': n.post_id,
+        'sender': n.sender.username if n.sender else 'Pivo',
+        'text': n.text or 'replied to your post',
+        'url': n.url or f'/community/#post-{n.post_id}',
         'is_read': n.is_read,
         'time_ago': _time_ago(n.created_at),
     } for n in notifs]

@@ -167,7 +167,9 @@
     const log = data.days[iso] || { period: false, flow: "", symptoms: [], moods: [], note: "" };
     const state = dayState(iso);
     $id("dayTitle").textContent = fmt(iso, { weekday: "long", day: "numeric", month: "long" });
-    $id("dayInfo").textContent = state && state !== "period" ? `Marked as ${STATE_TEXT[state]}.` : "";
+    $id("dayInfo").textContent = state === "period"
+      ? (log.auto ? "Marked automatically from your usual cycle. Change it if it's wrong." : "")
+      : state ? `Marked as ${STATE_TEXT[state]}.` : "";
     $id("dayPeriod").checked = log.period;
     $id("flowField").hidden = !log.period;
     $id("dayNote").value = log.note;
@@ -186,35 +188,6 @@
   }
 
   // ── Summary ───────────────────────────────────────────────────
-  function renderStatus() {
-    const s = data.status;
-    const next = data.upcoming[0];
-    const until = s.days_until;
-    const text = {
-      none: ["Period", "No data yet", "", "Log the first day of your last period to see predictions."],
-      stale: ["Period", "Update needed", "", "It's been a while. Log your latest period to get predictions again."],
-      period: ["Period", `Day ${s.period_day}`, "", "Log your flow and symptoms by tapping today in the calendar."],
-      late: ["Period", `${plural(s.late_by, "day")} late`, "", "Cycles can vary. Log your period when it starts."],
-      ovulation: ["Ovulation", "Today", "Estimated", "High chance of getting pregnant."],
-      fertile: ["Period in", plural(until, "day"), "", "Estimated fertile window: higher chance of getting pregnant."],
-    }[s.phase] || [
-      "Period", until === 0 ? "Expected today" : `In ${plural(until, "day")}`, "",
-      "Outside the estimated fertile window.",
-    ];
-    $id("cycleStatus").dataset.phase = s.phase;
-    const done = s.phase === "late" ? 1 : Math.min(1, (s.phase === "stale" ? 0 : s.cycle_day || 0) / data.stats.cycle_length);
-    $id("cycleStatus").style.setProperty("--progress", `${Math.round(done * 360)}deg`);
-    $id("statusLabel").textContent = text[0];
-    $id("statusMain").textContent = text[1];
-    $id("statusSub").textContent = text[2] || (s.cycle_day && s.phase !== "stale" ? `Cycle day ${s.cycle_day}` : "");
-    $id("statusHint").textContent = next && !["period", "late"].includes(s.phase)
-      ? `${text[3]} Next period around ${fmt(next.start)}.` : text[3];
-
-    const btn = $id("quickLogBtn");
-    btn.hidden = !!data.days[today]?.period;
-    btn.textContent = s.phase === "period" ? "Still on my period today" : "My period started today";
-  }
-
   function row(left, right) {
     const li = document.createElement("li");
     const a = document.createElement("strong");
@@ -245,14 +218,14 @@
     $id("historyList").replaceChildren(...history.slice(0, 12).map(c => row(
       `${fmt(c.start, { day: "numeric", month: "short", year: "numeric" })}`,
       `${plural(c.period_length, "day")} of period · ` +
-        (c.cycle_length ? `${c.cycle_length}-day cycle` : "current cycle"))));
+        (c.cycle_length ? `${c.cycle_length}-day cycle` : "current cycle") + (c.auto ? " · automatic" : ""))));
     $id("setCycle").value = settings.cycle_length;
     $id("setPeriod").value = settings.period_length;
   }
 
   function render() {
     buildMarks();
-    renderStatus();
+    CycleStatus.render(data, today);
     renderCalendar();
     renderLists();
   }

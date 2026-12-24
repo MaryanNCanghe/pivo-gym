@@ -5,21 +5,16 @@
 
 {% block head %}
 <link rel="stylesheet" href="{% static 'css/period.css' %}">
+<link rel="stylesheet" href="{% static 'css/reminders.css' %}">
+<script src="{% static 'js/cycle-status.js' %}" defer></script>
 <script src="{% static 'js/period.js' %}" defer></script>
+<script src="{% static 'js/reminders.js' %}" defer></script>
 {% endblock %}
 
 {% block body %}
 <div class="cycle-page">
 
-<section class="section cycle-status" id="cycleStatus" data-phase="none">
-  <div class="cycle-ring">
-    <span id="statusLabel" class="cycle-label">Period</span>
-    <strong id="statusMain" aria-live="polite">Loading…</strong>
-    <span id="statusSub" class="cycle-sub"></span>
-  </div>
-  <p id="statusHint" class="text-muted-pivo"></p>
-  <button id="quickLogBtn" class="btn-primary-min" type="button" hidden></button>
-</section>
+{% include "fitness/_cycle-status.html" %}
 
 <section class="section">
   <div class="cycle-cal-head">
@@ -73,10 +68,17 @@
   </form>
 </section>
 
+<section class="section" id="medication">
+  <h3 class="card-title">Pills &amp; supplements</h3>
+  <div data-reminders="medication"></div>
+  <div data-push></div>
+</section>
+
 <section class="section">
   <h3 class="card-title">Next periods</h3>
   <ul id="upcomingList" class="cycle-list"></ul>
   <p class="text-muted-pivo cycle-hint">
+    Your period is marked for you on these days. Use Edit period dates if it starts or ends on another day.
     Predictions are estimates from the dates you log. Don't use them as birth control.
     See a doctor if your cycle changes suddenly or worries you.
   </p>

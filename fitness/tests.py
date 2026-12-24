@@ -11,7 +11,7 @@ from django.utils import timezone
 from . import foods
 from .cycle import analyse, usable_lengths
 from .models import (
-    Challenge, CustomExercise, CycleDay, DailySummary, MealEntry, Profile, Recipe, Workout,
+    Challenge, CustomExercise, CycleDay, DailySummary, MealEntry, Profile, Recipe, Reminder, Workout,
 )
 
 
@@ -31,7 +31,7 @@ class PivoTestCase(TestCase):
 class PageTests(PivoTestCase):
     def test_pages_load(self):
         for url in ["/", "/profile/", "/questions/", "/workouts/", "/log-workout/",
-                    "/add-workout/", "/exercise-list/", "/meals/", "/recipes/", "/steps/",
+                    "/add-workout/", "/exercise-list/", "/meals/", "/recipes/", "/steps/", "/reminders/",
                     "/dashboard/", "/ai/", "/help/", "/privacy/", "/videos/", "/community/"]:
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
@@ -142,10 +142,10 @@ class MealTests(PivoTestCase):
         self.assertEqual(self.sync("wrong", 9000).status_code, 403)
         self.assertEqual(self.client.post("/api/steps/sync/", "[]", content_type="application/json").status_code, 400)
         self.assertTrue(key.startswith("pivo_"))   # the shortcut only stores keys like this
-        self.assertContains(self.client.get("/steps/"), "Connected")
+        self.assertContains(self.client.get("/steps/"), "data-synced=")
 
         new = self.client.post("/api/steps/key/").json()["key"]
-        self.assertContains(self.client.get("/steps/"), "Add shortcut")   # until the first steps arrive
+        self.assertNotContains(self.client.get("/steps/"), "data-synced=")   # until the first steps arrive
         self.assertEqual(self.sync(key, 7000).status_code, 403)
         self.client.post("/api/steps/key/delete/")
         self.assertEqual(self.sync(new, 7000).status_code, 403)
@@ -164,6 +164,20 @@ class MealTests(PivoTestCase):
             with self.assertRaises(ValueError):
                 parse_steps(value)
 
+    def test_visits_are_saved_to_the_account(self):
+        yesterday = timezone.localdate() - timedelta(days=1)
+        self.client.get("/steps/")
+        self.assertFalse(self.user.visit_days.exists())   # the user's day isn't known yet
+        self.client.cookies["tz"] = "UTC"
+        self.client.get("/steps/")
+        future = timezone.localdate() + timedelta(days=5)
+        sent = [yesterday.isoformat(), yesterday.isoformat(), future.isoformat()]
+        for _ in range(2):
+            dates = self.post_json("/api/visits/", {"dates": sent}).json()["dates"]
+        self.assertEqual(dates, [yesterday.isoformat(), timezone.localdate().isoformat()])
+        for bad in ({"dates": ["x"]}, {"dates": [1]}, {"dates": None}, {}, "[]"):
+            self.assertEqual(self.post_json("/api/visits/", bad).status_code, 400)
+
     def test_day_follows_the_users_time_zone(self):
         from datetime import datetime, timezone as tz
         from unittest.mock import patch
@@ -173,6 +187,8 @@ class MealTests(PivoTestCase):
             key = self.client.post("/api/steps/key/").json()["key"]
             self.sync(key, 800)
         self.assertEqual(DailySummary.objects.get(user=self.user, steps=800).date, date(2026, 7, 2))
+        self.assertTrue(self.user.visit_days.filter(date=date(2026, 7, 2)).exists())
+        self.client.force_login(self.user)   # the July session has expired by now
         for bad in ("Nope", "../etc", "", "%00"):
             self.client.cookies["tz"] = bad
             self.assertEqual(self.client.get("/steps/").status_code, 200)
@@ -282,7 +298,7 @@ class CycleApiTests(PivoTestCase):
         self.post_json("/api/cycle/day/", {"date": dates[0], "period": True, "flow": "heavy", "symptoms": ["cramps", "x"], "note": "hi"})
         r = self.post_json("/api/cycle/periods/", {"remove": dates}).json()
         # The note and symptoms survive, empty days are gone
-        self.assertEqual(r["days"], {dates[0]: {"period": False, "flow": "", "symptoms": ["cramps"], "moods": [], "note": "hi"}})
+        self.assertEqual(r["days"], {dates[0]: {"period": False, "flow": "", "symptoms": ["cramps"], "moods": [], "note": "hi", "auto": False}})
 
     def test_rejects_bad_input(self):
         future = (self.today + timedelta(days=3)).isoformat()
@@ -302,7 +318,7 @@ class CycleApiTests(PivoTestCase):
 
     def test_pages(self):
         self.assertEqual(self.client.get("/period/").status_code, 200)
-        self.assertContains(self.client.get("/"), "Log your last period")
+        self.assertContains(self.client.get("/"), "Open calendar")
 
 
 class RecipePhotoTests(TestCase):
@@ -340,3 +356,161 @@ class FoodScanTests(TestCase):
         r, _ = self.scan([RuntimeError("secret-key"), RuntimeError("secret-key")])
         self.assertEqual(r.status_code, 502)
         self.assertNotContains(r, "secret-key", status_code=502)
+
+
+class ReminderTests(PivoTestCase):
+    push = {"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "k", "auth": "a"}}
+
+    def setUp(self):
+        super().setUp()
+        from . import reminders
+        reminders._quiet_until = None
+
+    def at(self, *when):
+        from datetime import datetime, timezone as tz
+        from unittest.mock import patch
+        return patch("fitness.reminders.timezone.now", return_value=datetime(*when, tzinfo=tz.utc))
+
+    def send(self, *when):
+        from unittest.mock import patch
+        with self.at(*when), patch("fitness.reminders._push", return_value="ok") as push:
+            self.assertEqual(self.client_class().get("/api/reminders/send/").status_code, 200)
+        return [call.args[0][2]["body"] for call in push.call_args_list]
+
+    def add(self, **data):
+        with self.at(2026, 7, 1, 0, 0):   # a Wednesday
+            self.client.force_login(self.user)
+            self.client.cookies["tz"] = "Europe%2FParis"
+            res = self.post_json("/api/reminders/save/", data)
+        self.client.force_login(self.user)   # the July session has expired by now
+        return res
+
+    def test_medication_goes_out_once_at_the_local_time(self):
+        self.post_json("/api/reminders/subscribe/", self.push)
+        r = self.add(kind="medication", name="Iron", time="08:00", days=["Wed"]).json()
+        self.assertEqual(self.send(2026, 7, 1, 5, 59), [])
+        self.assertEqual(self.send(2026, 7, 1, 6, 0), ["Time for: Iron"])   # 08:00 in Paris
+        self.assertEqual(self.client.post(f"/api/reminders/{r['id']}/done/").status_code, 200)
+        Reminder.objects.update(done_on=date(2026, 7, 1))
+        with self.assertNumQueries(0):                                      # nothing else is due soon
+            self.assertEqual(self.send(2026, 7, 1, 6, 1), [])
+        self.assertEqual(self.send(2026, 7, 2, 6, 0), [])                   # Thursday
+        self.assertEqual(len(self.send(2026, 7, 8, 6, 5)), 1)
+        self.assertEqual(self.send(2026, 7, 15, 6, 45), [])                 # too late
+        self.add(id=r["id"], enabled=False)
+        self.assertEqual(self.send(2026, 7, 22, 6, 0), [])
+
+    def test_medication_repeats_until_done(self):
+        self.post_json("/api/reminders/subscribe/", self.push)
+        self.add(kind="medication", name="Iron", time="08:00")
+        self.add(kind="water", time="08:00")
+        sent = [len(self.send(2026, 7, 1, 6, m)) for m in (0, 2, 5, 7, 10, 15, 20)]
+        self.assertEqual(sent, [2, 0, 1, 0, 1, 0, 0])
+        self.send(2026, 7, 2, 6, 0)
+        Reminder.objects.update(done_on=date(2026, 7, 2))
+        self.assertEqual(self.send(2026, 7, 2, 6, 5), [])
+
+    def test_reminders_are_listed_in_the_app(self):
+        self.add(kind="medication", name="Iron", time="08:00")
+        self.send(2026, 7, 1, 6, 0)   # no phone is registered
+        self.send(2026, 7, 1, 6, 5)
+        texts = [n["text"] for n in self.client.get("/api/notifications/").json()["notifications"]]
+        self.assertIn("Time for: Iron (08:00)", texts)
+        self.assertEqual(self.user.notifications.filter(url__startswith="/reminders/?ring=").count(), len(texts))
+        self.user.notifications.all().delete()
+        with self.at(2026, 7, 9, 12, 0):   # the scheduler never ran that day
+            self.client.force_login(self.user)
+            self.assertEqual(self.client.get("/api/notifications/count/").json()["count"], 1)
+            self.assertEqual(self.client.get("/api/notifications/count/").json()["count"], 1)
+
+    def test_workout_follows_the_plan(self):
+        self.post_json("/api/reminders/subscribe/", self.push)
+        self.add(kind="workout", time="07:30")
+        self.assertEqual(self.send(2026, 7, 1, 5, 30), [])
+        Workout.objects.create(user=self.user, name="Push", days=["Wed"])
+        self.assertEqual(len(self.send(2026, 7, 1, 5, 50)), 1)
+
+    def test_rejects_bad_and_foreign_data(self):
+        for bad in ({"kind": "x", "time": "08:00"}, {"kind": "water"}, {"kind": "water", "time": "8am"},
+                    {"kind": "medication", "time": "08:00"}, {"kind": "water", "time": "08:00", "days": []}):
+            self.assertEqual(self.add(**bad).status_code, 400)
+        r = self.add(kind="water", time="10:00").json()
+        for url in ("http://web.push.apple.com/a", "https://localhost/a", "https://evilpush.apple.com.example.com/a"):
+            self.assertEqual(self.post_json("/api/reminders/subscribe/", {**self.push, "endpoint": url}).status_code, 400)
+        self.client.force_login(User.objects.create_user("other", password="pass12345"))
+        self.assertEqual(self.post_json("/api/reminders/save/", {"id": r["id"], "time": "11:00"}).status_code, 400)
+        self.client.post(f"/api/reminders/{r['id']}/delete/")
+        self.assertEqual(self.user.reminders.count(), 1)
+
+    def test_push_is_encrypted_and_signed(self):
+        import base64
+        from unittest.mock import Mock, patch
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        raw = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+            serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+        b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+        sub = {"endpoint": self.push["endpoint"], "keys": {"p256dh": b64(raw), "auth": b64(b"0" * 16)}, "welcome": True}
+        with patch("pywebpush.requests.post", return_value=Mock(status_code=201)) as post:
+            self.assertEqual(self.post_json("/api/reminders/subscribe/", sub).status_code, 200)
+        self.assertIn("authorization", {k.lower() for k in post.call_args.kwargs["headers"]})
+        self.assertNotIn(b"Pivo", post.call_args.kwargs["data"])
+        self.assertEqual(len(self.client.get("/api/reminders/push-key/").json()["key"]), 87)
+        with patch("pywebpush.requests.post", return_value=Mock(status_code=410, text="", reason="Gone")):
+            self.post_json("/api/reminders/subscribe/", sub)
+        self.assertFalse(self.user.push_subscriptions.exists())
+
+
+class AutoPeriodTests(PivoTestCase):
+    """The forecast marks periods by itself. Cycle 28 days, period 5 days."""
+    start = date(2026, 6, 1)
+
+    def on(self, day):
+        """The marked days and data when the app is opened on a day."""
+        from .cycle_views import cycle_data
+        data = cycle_data(self.user, day)
+        return sorted(date.fromisoformat(d) for d, log in data["days"].items() if log["period"]), data
+
+    def post(self, day, url="periods", **data):
+        from unittest.mock import patch
+        with patch("fitness.cycle_views._user_today", return_value=day):
+            res = self.post_json(f"/api/cycle/{url}/", {k: [d.isoformat() for d in v] if k in ("add", "remove") else v
+                                                       for k, v in data.items()})
+        self.assertEqual(res.status_code, 200)
+
+    def test_starts_and_ends_by_itself(self):
+        self.post(self.start, add=[self.start])
+        self.assertEqual(self.on(date(2026, 6, 3))[0], days(self.start, 3))
+        self.assertEqual(self.on(date(2026, 6, 20))[0], days(self.start, 5))
+        marked, data = self.on(date(2026, 6, 29))
+        self.assertEqual(marked, days(self.start, 5) + [date(2026, 6, 29)])
+        self.assertEqual((data["status"]["phase"], data["history"][0]["auto"], data["stats"]["cycles_used"]), ("period", True, 0))
+        marked, _ = self.on(date(2026, 8, 10))   # nothing opened for weeks
+        self.assertEqual(marked, days(self.start, 5) + days(date(2026, 6, 29), 5) + days(date(2026, 7, 27), 5))
+
+    def test_unmarked_days_stay_unmarked(self):
+        self.post(self.start, add=[self.start])
+        self.on(date(2026, 6, 29))
+        self.post(date(2026, 6, 29), remove=[date(2026, 6, 29)])
+        marked, data = self.on(date(2026, 7, 2))
+        self.assertEqual((marked, data["status"]["phase"]), (days(self.start, 5), "late"))
+        self.post(date(2026, 7, 2), add=[date(2026, 7, 2)])   # it starts, and is completed again
+        marked, data = self.on(date(2026, 7, 20))
+        self.assertEqual(marked, days(self.start, 5) + days(date(2026, 7, 2), 5))
+        self.assertEqual(data["stats"]["cycle_length"], 31)
+
+    def test_ending_early_and_short_periods(self):
+        self.post(self.start, add=[self.start])
+        self.on(date(2026, 6, 4))
+        self.post(date(2026, 6, 4), remove=[date(2026, 6, 4)])
+        self.assertEqual(self.on(date(2026, 6, 10))[0], days(self.start, 3))
+        self.post(date(2026, 6, 25), add=days(date(2026, 6, 20), 2))   # two days, entered afterwards
+        self.assertEqual(self.on(date(2026, 6, 26))[0], days(self.start, 3) + days(date(2026, 6, 20), 2))
+
+    def test_real_start_replaces_the_guess(self):
+        for real in (date(2026, 7, 9), date(2026, 6, 25)):   # after and before the guessed 29 June
+            CycleDay.objects.all().delete()
+            self.post(self.start, add=[self.start])
+            self.on(date(2026, 7, 9))
+            self.post(date(2026, 7, 9), url="day", date=real.isoformat(), period=True)
+            self.assertEqual(self.on(date(2026, 7, 16))[0], days(self.start, 5) + days(real, 5))

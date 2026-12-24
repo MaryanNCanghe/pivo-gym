@@ -41,6 +41,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'fitness.timezones.UserTimezoneMiddleware',
+    'fitness.visits.VisitMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 

@@ -1,0 +1,11 @@
+{# Filled in by cycle-status.js #}
+<section class="section cycle-status" id="cycleStatus" data-phase="none">
+  <div class="cycle-ring">
+    <span id="statusLabel" class="cycle-label">Period</span>
+    <strong id="statusMain" aria-live="polite">Loading…</strong>
+    <span id="statusSub" class="cycle-sub"></span>
+  </div>
+  <p id="statusHint" class="text-muted-pivo"></p>
+  <button id="quickLogBtn" class="btn-primary-min" type="button" hidden></button>
+  {% if calendar_link %}<p class="cycle-open"><a href="{% url 'period' %}">Open calendar ›</a></p>{% endif %}
+</section>

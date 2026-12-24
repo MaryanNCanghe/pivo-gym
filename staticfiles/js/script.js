@@ -50,38 +50,25 @@ const isChartReady = () =>
   setTimeout(() => location.reload(), msToMidnight() + 500);
 })();
 
-(function stepsBlocks(){
-  const stepsEl   = $('#steps-count');
-  const barEl     = $('#steps-progress');
-  const goalEndEl = $('#steps-goal-end');
-  const goalLabel = $('#steps-goal-label');
+// Updates every place on the page that shows today's steps or the goal
+function showSteps(steps, goal) {
+  const el = document.getElementById('steps-count');
+  if (!el) return;
+  if (steps !== undefined) el.dataset.steps = steps;
+  if (goal !== undefined) el.dataset.goal = goal;
+  const now = Number(el.dataset.steps) || 0;
+  const target = Number(el.dataset.goal) || 10000;
 
-  if (!stepsEl) return;
-
-  // Values come from server-rendered data attributes — no localStorage override
-  const stepsToday = parseInt(stepsEl.dataset.steps || '0', 10);
-  const stepsGoal  = parseInt(stepsEl.dataset.goal  || '10000', 10);
-
-  stepsEl.textContent = stepsToday.toLocaleString();
-  if (goalLabel) goalLabel.textContent = stepsGoal.toLocaleString();
-  if (goalEndEl) goalEndEl.textContent = stepsGoal.toLocaleString();
-
-  const pct = Math.max(0, Math.min(100, Math.round((stepsToday / stepsGoal) * 100)));
-  if (barEl) barEl.style.width = pct + '%';
-})();
-
-(function visitCalendar(){
-  const gridEl = document.getElementById('calendarGrid');
-  if (!gridEl) return;
-
-  const key = 'pivo_visit_dates';
-  const iso = localISODate();
-  const arr = JSON.parse(localStorage.getItem(key) || '[]');
-  if (!arr.includes(iso)) {
-    arr.push(iso);
-    localStorage.setItem(key, JSON.stringify(arr));
-  }
-})();
+  el.textContent = now.toLocaleString();
+  ['steps-goal-label', 'steps-goal-end'].forEach(id => {
+    const label = document.getElementById(id);
+    if (label) label.textContent = target.toLocaleString();
+  });
+  const bar = document.getElementById('steps-progress');
+  if (bar) bar.style.width = Math.min(100, Math.round(now / target * 100)) + '%';
+  document.dispatchEvent(new Event('pivo:steps'));
+}
+showSteps();
 
 (function waterWidget(){
   const container = $('#glasses-container');

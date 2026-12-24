@@ -48,6 +48,8 @@ main > .section:has(> .cycle-page) { background: none; border: 0; box-shadow: no
 [data-phase="fertile"] .cycle-ring { --ring: #c4a3dc; }
 [data-phase="ovulation"] .cycle-ring { --ring: #8a55ab; }
 
+.cycle-open { margin: 1rem 0 0; }
+
 .cycle-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .cycle-cal-head h3 { margin: 0; text-align: center; text-transform: capitalize; }
 .cycle-nav {

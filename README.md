@@ -22,7 +22,9 @@ The app is designed for women, with a full pink and purple pastel theme througho
 - Track your weekly sessions against a personal target with a live progress bar
 - Log meals manually, search any food by name using the USDA FoodData Central database with live autocomplete previews as you type, or take a photo and let Google Gemini estimate the macros
 - See your daily calorie, protein, carbs, and fat progress in real time
-- Count your steps with manual entry
+- Count your steps: iPhones send their all-day total through a ready-made Shortcut, Android phones count while Pivo is open, and you can type your total
+- Get reminders for water, workouts and medication at times you choose, with an alarm sound or your own song while Pivo is open
+- Track your period: expected days are marked automatically and can be corrected
 - Browse 21 default recipes organised by goal and meal type, and save your own with photos
 - View 30 day charts for calories, protein, steps, and workouts on the dashboard
 - Chat with an AI coach for workout, meal, or recovery tips (works offline too if no API key is set)
@@ -203,6 +205,16 @@ python manage.py runserver
 ```
 
 Then open `http://127.0.0.1:8000/` and register an account.
+
+### Reminders
+
+Reminders are sent when something opens `/api/reminders/send/`. The workflow in `.github/workflows/reminders.yml`
+does this every 5 minutes, but GitHub can run it late. For reminders on the minute, also add a job at a
+scheduler such as cron-job.org that opens `https://pivo-gym.vercel.app/api/reminders/send/` every minute.
+
+### iPhone steps
+
+`tools/build_shortcut.py` rebuilds the "Pivo Steps" shortcut. It needs a Mac signed in to iCloud.
 
 ### Environment Variables
 

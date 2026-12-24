@@ -20,6 +20,12 @@
 
   <link href="{% static 'css/pivo.css' %}" rel="stylesheet">
 
+  {% if user.is_authenticated %}
+  <script src="{% static 'js/pedometer.js' %}" defer></script>
+  <script src="{% static 'js/step-counter.js' %}" defer></script>
+  <script src="{% static 'js/alarm.js' %}" defer></script>
+  {% endif %}
+
   {% block head %}{% endblock %}
 </head>
 
@@ -119,6 +125,13 @@
         <a href="{% url 'steps' %}" class="nav-link pivo-menu-link">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a1 1 0 1 0 2 0 1 1 0 0 0-2 0"/><path d="M7.5 17.5L9 11l3 2 2-5"/><path d="M7 21l2-4"/></svg>
           Steps
+        </a>
+      </li>
+
+      <li class="mb-1">
+        <a href="{% url 'reminders' %}" class="nav-link pivo-menu-link">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3L2 6"/><path d="M22 6l-3-3"/></svg>
+          Reminders
         </a>
       </li>
 
@@ -325,9 +338,9 @@ function installPWA() {
         return;
       }
       list.innerHTML = d.notifications.map(n => `
-        <a href="/community/#post-${n.post_id}" style="display:block;padding:.6rem 1rem;text-decoration:none;border-bottom:1px solid var(--border);background:${n.is_read ? '#fff' : 'var(--ivory)'};">
+        <a href="${escapeHtml(n.url)}" style="display:block;padding:.6rem 1rem;text-decoration:none;border-bottom:1px solid var(--border);background:${n.is_read ? '#fff' : 'var(--ivory)'};">
           <span style="font-weight:700;color:var(--pebble);font-size:.83rem;">${escapeHtml(n.sender)}</span>
-          <span style="color:var(--muted);font-size:.83rem;"> replied to your post</span>
+          <span style="color:var(--muted);font-size:.83rem;"> ${escapeHtml(n.text)}</span>
           <div style="font-size:.75rem;color:var(--muted);margin-top:.15rem;">${n.time_ago}</div>
         </a>
       `).join('');

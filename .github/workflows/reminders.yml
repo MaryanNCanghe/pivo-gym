@@ -1,0 +1,14 @@
+# Sends the reminders that are due. GitHub often starts this late, so an exact
+# one-minute scheduler should call the same address too (see README).
+name: Reminders
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: curl --fail --silent --show-error --max-time 30 https://pivo-gym.vercel.app/api/reminders/send/

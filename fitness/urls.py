@@ -1,6 +1,6 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
-from . import cycle_views, health_sync, views
+from . import cycle_views, health_sync, reminders, views, visits
 
 urlpatterns = [
     path("", views.index, name="index"),
@@ -61,6 +61,17 @@ urlpatterns = [
     path("steps/shortcut/", health_sync.shortcut_file, name="steps_shortcut"),
     path("api/steps/key/", health_sync.create_key, name="create_step_key"),
     path("api/steps/key/delete/", health_sync.delete_key, name="delete_step_key"),
+
+    path("reminders/", reminders.page, name="reminders"),
+    path("api/reminders/", reminders.list_reminders, name="api_reminders"),
+    path("api/reminders/save/", reminders.save_reminder, name="save_reminder"),
+    path("api/reminders/<int:pk>/delete/", reminders.delete_reminder, name="delete_reminder"),
+    path("api/reminders/<int:pk>/done/", reminders.done, name="reminder_done"),
+    path("api/reminders/push-key/", reminders.push_key, name="push_key"),
+    path("api/reminders/subscribe/", reminders.subscribe, name="push_subscribe"),
+    path("api/reminders/send/", reminders.send_due, name="send_reminders"),
+
+    path("api/visits/", visits.visits, name="visits"),
 
     path("ai/suggest/", views.ai_suggest, name="ai_suggest"),
 

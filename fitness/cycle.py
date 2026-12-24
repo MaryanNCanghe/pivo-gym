@@ -14,6 +14,7 @@ RECENT_CYCLES = 6
 IRREGULAR_VARIATION = 8  # days between the shortest and longest recent cycle
 MIN_CYCLE, MAX_CYCLE = 15, 90
 UPCOMING = 12
+MAX_AUTO_PERIODS = 12  # in a row, without the user touching any of them
 
 
 def group_periods(dates):
@@ -48,20 +49,85 @@ def _fertility(cycle_start, next_start):
     }
 
 
-def analyse(period_dates, today, default_cycle=28, default_period=5):
+def is_auto(period, auto):
+    """Whether the forecast marked the whole period. One day touched by the user makes it theirs."""
+    start, end = period
+    days = {start + timedelta(days=i) for i in range((end - start).days + 1)}
+    return start in auto and end in auto and not days & auto.user_days
+
+
+class AutoDays(set):
+    """Days marked by the forecast, plus the days the user marked."""
+
+    def __init__(self, auto=(), user_days=()):
+        super().__init__(auto)
+        self.user_days = set(user_days)
+
+
+def usual_lengths(periods, today, auto, default_cycle, default_period, last_open=False):
+    """Average cycle and period length, and the cycles used. Learns only from the user's own periods.
+
+    last_open: the last period has a start but no known end, so its length says nothing yet.
+    """
+    own = [not is_auto(p, auto) for p in periods]
+    used = usable_lengths([(b[0] - a[0]).days for a, b, x, y in zip(periods, periods[1:], own, own[1:]) if x and y])
+    # A period that may still be going on would drag the average down
+    ended = list(zip(periods, own))[:-1] if last_open else zip(periods, own)
+    finished = [p for p, mine in ended if mine and (today - p[1]).days > 2][-RECENT_CYCLES:]
+    period = round(mean((e - s).days + 1 for s, e in finished)) if finished else default_period
+    return (round(mean(used)) if used else default_cycle), period, used
+
+
+def days_to_mark(user_days, auto_days, refused, today, default_cycle=28, default_period=5):
+    """Expected period days up to today that should now be marked.
+
+    A period runs for its usual length and the next starts after the usual cycle,
+    except on days the user refused.
+    """
+    auto, new = AutoDays(auto_days, user_days), []
+    marked = set(user_days) | set(auto_days)
+    known = group_periods(marked)
+    last_open = bool(known) and known[-1][1] + timedelta(days=1) not in refused
+    cycle, length, _ = usual_lengths(known, today, auto, default_cycle, default_period, last_open)
+
+    def mark(day):
+        marked.add(day)
+        auto.add(day)
+        new.append(day)
+
+    while marked:
+        periods = group_periods(marked)
+        start = periods[-1][0]
+        for i in range(length):
+            day = start + timedelta(days=i)
+            if day > today or day in refused:
+                break
+            if day not in marked:
+                mark(day)
+
+        expected = start + timedelta(days=cycle)
+        in_a_row = 0
+        for p in reversed(periods):
+            if not is_auto(p, auto):
+                break
+            in_a_row += 1
+        if expected > today or in_a_row >= MAX_AUTO_PERIODS or any(d >= expected for d in refused):
+            break
+        mark(expected)
+    return new
+
+
+def analyse(period_dates, today, default_cycle=28, default_period=5, auto_dates=()):
+    auto = AutoDays(auto_dates, set(period_dates) - set(auto_dates))
     periods = group_periods(period_dates)
     lengths = [(b[0] - a[0]).days for a, b in zip(periods, periods[1:])]
-    used = usable_lengths(lengths)
-    cycle_length = round(mean(used)) if used else default_cycle
-
-    # A period that may still be going on would drag the average down
-    finished = [p for p in periods if (today - p[1]).days > 2][-RECENT_CYCLES:]
-    period_length = round(mean((e - s).days + 1 for s, e in finished)) if finished else default_period
+    cycle_length, period_length, used = usual_lengths(periods, today, auto, default_cycle, default_period)
 
     history = []
     for i, (start, end) in enumerate(periods):
         length = lengths[i] if i < len(lengths) else None
-        item = {"start": start, "end": end, "period_length": (end - start).days + 1, "cycle_length": length}
+        item = {"start": start, "end": end, "period_length": (end - start).days + 1, "cycle_length": length,
+                "auto": is_auto((start, end), auto)}
         if length and MIN_CYCLE <= length <= MAX_CYCLE:
             item.update(_fertility(start, periods[i + 1][0]) or {})
         history.append(item)
@@ -124,19 +190,3 @@ def analyse(period_dates, today, default_cycle=28, default_period=5):
         status["phase"] = "follicular"
     result["status"] = status
     return result
-
-
-def summary_text(status):
-    """One line for the home page."""
-    phase = status["phase"]
-    if phase == "none":
-        return "Log your last period to see predictions."
-    if phase == "stale":
-        return "Log your latest period to update predictions."
-    if phase == "period":
-        return f"Period, day {status['period_day']}"
-    if phase == "late":
-        n = status["late_by"]
-        return f"Period {n} day{'' if n == 1 else 's'} late"
-    n = status["days_until"]
-    return "Period expected today" if n == 0 else f"Period in {n} day{'' if n == 1 else 's'}"

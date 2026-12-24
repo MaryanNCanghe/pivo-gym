@@ -123,6 +123,19 @@ class StepSyncKey(models.Model):
         return f"Step sync for {self.user}"
 
 
+class VisitDay(models.Model):
+    """A day on which the user opened the app."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="visit_days")
+    date = models.DateField()
+
+    class Meta:
+        ordering = ["date"]
+        unique_together = ("user", "date")
+
+    def __str__(self):
+        return f"Visit({self.user_id}, {self.date})"
+
+
 def update_today_summary(user, date=None):
     if date is None:
         date = timezone.localdate()
@@ -267,8 +280,12 @@ class Comment(models.Model):
 
 class Notification(models.Model):
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
-    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sent_notifications')
+    # Replies have a sender and a post; reminders have a text and a link instead
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+                               related_name='sent_notifications')
     post = models.ForeignKey(Post, on_delete=models.CASCADE, null=True, blank=True)
+    text = models.CharField(max_length=200, blank=True)
+    url = models.CharField(max_length=200, blank=True)
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -276,7 +293,7 @@ class Notification(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"Notification({self.recipient} from {self.sender})"
+        return f"Notification({self.recipient} from {self.sender or 'Pivo'})"
 
 
 class Challenge(models.Model):
@@ -348,6 +365,8 @@ class CycleDay(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='cycle_days')
     date = models.DateField()
     is_period = models.BooleanField(default=False)
+    is_auto = models.BooleanField(default=False)     # marked by the forecast, not yet touched by the user
+    no_period = models.BooleanField(default=False)   # unmarked by the user, so never mark it automatically
     flow = models.CharField(max_length=10, blank=True)
     symptoms = models.JSONField(default=list, blank=True)
     moods = models.JSONField(default=list, blank=True)
@@ -359,3 +378,42 @@ class CycleDay(models.Model):
 
     def __str__(self):
         return f"CycleDay({self.user_id}, {self.date})"
+
+
+class Reminder(models.Model):
+    WATER, WORKOUT, MEDICATION = "water", "workout", "medication"
+    KINDS = [(WATER, "Water"), (WORKOUT, "Workout"), (MEDICATION, "Medication")]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reminders")
+    kind = models.CharField(max_length=12, choices=KINDS)
+    name = models.CharField(max_length=80, blank=True)
+    time = models.TimeField()
+    days = models.JSONField(default=list)   # "Mon"...; workout reminders use the workout plan instead
+    sound = models.CharField(max_length=20, blank=True)
+    enabled = models.BooleanField(default=True)
+    time_zone = models.CharField(max_length=64, default="UTC")
+    last_sent = models.DateField(null=True, blank=True)
+    last_listed = models.DateField(null=True, blank=True)   # under the bell in the app
+    rings = models.PositiveSmallIntegerField(default=0)     # notifications sent for the last_sent day
+    last_ring = models.DateTimeField(null=True, blank=True)
+    done_on = models.DateField(null=True, blank=True)       # the user tapped Done, so stop repeating
+
+    class Meta:
+        ordering = ["time", "pk"]
+
+    def __str__(self):
+        return f"Reminder({self.user_id}, {self.kind}, {self.time:%H:%M})"
+
+
+class PushSubscription(models.Model):
+    """A phone or browser that receives a user's notifications."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_subscriptions")
+    endpoint = models.CharField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class PushKey(models.Model):
+    """The key that identifies this server to push services. One row, created automatically."""
+    private_pem = models.TextField()

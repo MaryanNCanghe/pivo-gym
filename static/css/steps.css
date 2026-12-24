@@ -1,178 +1,34 @@
-/* =====================================
-   PIVO — STEPS PAGE (APPLE FITNESS STYLE)
-   ===================================== */
+/* STEPS PAGE */
 
-/* Page container spacing */
-.page-hero,
-.tile-grid {
-  margin-bottom: 2rem !important;
+/* The page's own cards are enough: drop the outer card */
+main > .section:has(> .steps-page) { background: none; border: 0; box-shadow: none; padding: 0; }
+.steps-page { max-width: 560px; margin: 0 auto; }
+.steps-page .section { padding: 1.5rem; margin-bottom: 1.25rem; border-radius: 22px; }
+.steps-page .card-title { margin: 0 0 .75rem; font-size: 1.2rem; }
+
+.steps-today { text-align: center; background: linear-gradient(180deg, #fff0f7, #fff 70%); }
+.steps-total { margin: 0 0 1rem; color: var(--muted); }
+.steps-total strong { display: block; font-size: 3.2rem; font-weight: 900; line-height: 1.1; letter-spacing: -1px; color: var(--pebble); }
+.steps-bar { height: 12px; margin-bottom: .6rem; border-radius: 999px; background: var(--oat); overflow: hidden; }
+.steps-bar div { width: 0; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff7ab8, var(--olive)); transition: width .3s; }
+.steps-off { margin-top: .25rem; padding: .5rem; border: 0; background: none; color: var(--muted); font-size: .85rem; text-decoration: underline; }
+
+.goal-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-bottom: .75rem; }
+.goal-options button {
+  min-height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 12px;
+  background: #fff; color: var(--pebble); font-size: .95rem; font-weight: 700;
 }
+.goal-options button[aria-pressed="true"] { background: var(--olive); border-color: var(--olive); color: #fff; }
 
-/* -------------------------------------
-   Apple-style glass tile
-   ------------------------------------- */
-.page-hero,
-.tile {
-  background: rgba(255, 255, 255, 0.75);
-  -webkit-backdrop-filter: blur(22px);
-  backdrop-filter: blur(22px);
-  border-radius: 28px;
-  border: 1px solid rgba(255,255,255,0.45);
-  box-shadow:
-    0 20px 35px rgba(0,0,0,0.05),
-    0 8px 16px rgba(0,0,0,0.03);
-  padding: 2rem 2.2rem;
+.steps-form { display: flex; gap: .5rem; }
+.steps-form .form-control { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border-color: var(--border); font-size: 1rem; }
+.steps-form button {
+  flex: none; height: 44px; padding: 0 1.1rem; border: 0; border-radius: 12px;
+  background: var(--oat); color: #b3126a; font-size: .95rem; font-weight: 700;
 }
+.steps-form button:hover { background: var(--dusk); }
+.steps-page button:focus-visible { outline: 3px solid var(--pebble); outline-offset: 2px; }
 
-/* -------------------------------------
-   Title & Subtitle — Apple Fitness
-   ------------------------------------- */
-.page-hero .title {
-  font-size: 2.1rem;
-  font-weight: 900;
-  letter-spacing: -0.5px;
-  color: #5c2a4e;
-}
-
-.page-hero .subtitle {
-  font-size: 1.05rem;
-  color: #9e6882;
-  margin-top: .4rem;
-}
-
-
-
-@media (min-width: 768px) {
-  .tile.span-4 { grid-column: span 4; }
-  .tile.span-8 { grid-column: span 8; }
-}
-
-/* -------------------------------------
-   Steps Number — Apple Watch style
-   ------------------------------------- */
-.steps-display .steps-number {
-  font-size: 3rem;
-  font-weight: 900;
-  color: #3d1535;
-  letter-spacing: -1px;
-}
-
-.steps-display .steps-unit {
-  font-size: 1.1rem;
-  color: #9e6882;
-}
-
-/* -------------------------------------
-   Progress Bar — Apple Fitness Ring Style (Green)
-   ------------------------------------- */
-.pivo-progress {
-  height: 14px;
-  background: #fce4ef;
-  border-radius: 999px;
-  overflow: hidden;
-  border: none;
-}
-
-.pivo-progress .progress-bar {
-  background: linear-gradient(90deg, #e91e8c, #f8bbd9);
-  border-radius: 999px;
-}
-
-/* -------------------------------------
-   Inputs — clean & modern
-   ------------------------------------- */
-.goal-inline .form-control {
-  margin-top:12px;
-  border-radius: 12px;
-  border: 1px solid #f5c6dc;
-  background: #fff5f9;
-  padding: .45rem .6rem;
-  font-size: 1rem;
-}
-
-/* -------------------------------------
-   Chart Box — Apple Fitness look
-   ------------------------------------- */
-.chart-box {
-  margin-top: 1.5rem;
-  height: 300px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-#weeklyChart {
-  width: 100% !important;
-  height: 300px !important;
-}
-
-/* -------------------------------------
-   Mobile tweaks
-   ------------------------------------- */
-@media (max-width: 768px) {
-  .page-hero,
-  .tile {
-    padding: 1.6rem 1.7rem;
-  }
-
-  .steps-display .steps-number {
-    font-size: 2.5rem;
-  }
-}
-
-
-/* =========================
-   STEPS GOAL FORM SPACING
-   ========================= */
-
-.goal-inline {
-  display: flex;
-  align-items: center;
-  gap: 12px;              /* ✅ spacing between label, input, button */
-
-  margin-top: 20px;       /* ✅ space from section above */
-  margin-bottom: 10px;    /* ✅ space before "Current goal" */
-}
-
-/* ✅ label spacing */
-.goal-inline .form-label {
-  margin-bottom: 0;
-  font-weight: 600;
-}
-
-/* ✅ input spacing */
-.goal-inline .form-control {
-  margin: 0;
-  height: 38px;
-}
-
-/* ✅ button spacing */
-.goal-inline .btn {
-  margin: 0;
-  height: 38px;
-  padding: 0 14px;
-}
-
-
-/* Walk counter */
-.walk-btn { width: 100%; max-width: 320px; min-height: 52px; border-radius: 999px; font-size: 1.05rem; }
-.walk-status { min-height: 1.6em; margin: .75rem 0 0; font-weight: 700; color: var(--pebble); }
-
-/* Apple Health */
-.sync-state { font-weight: 700; color: var(--pebble); }
-.sync-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
-.sync-actions > * { padding: .6rem 1.1rem; border-radius: 999px; }
-.sync-actions a, .sync-actions a:hover { color: #fff; }
-.sync-steps { list-style: none; counter-reset: step; margin: 1rem 0 0; padding: 0; }
-.sync-steps li { position: relative; counter-increment: step; padding-left: 2.75rem; margin-bottom: 1.25rem; }
-.sync-steps li::before {
-  content: counter(step); position: absolute; left: 0; top: .5rem; width: 2rem; height: 2rem;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 50%; background: var(--oat); color: var(--pebble); font-weight: 800;
-}
-.sync-steps a, .sync-steps button { display: block; width: 100%; max-width: 320px; padding: .75rem 1rem; border-radius: 999px; text-align: center; }
-.sync-steps small { display: block; margin-top: .4rem; color: var(--muted); }
-.sync-help { margin-top: 1rem; }
-.sync-help summary { cursor: pointer; font-weight: 700; color: var(--olive); }
-.sync-help ol { margin-top: .75rem; padding-left: 1.25rem; }
-.sync-help li { margin-bottom: .5rem; }
+.steps-auto { margin-top: 1rem; font-size: .92rem; }
+.steps-auto summary { cursor: pointer; font-weight: 700; color: var(--olive); }
+.steps-auto ol { margin: .75rem 0 0; padding-left: 1.25rem; text-align: left; }

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
@@ -20,6 +21,16 @@ MAX_STEPS = 150_000
 # While empty, the signed file made by tools/build_shortcut.py is offered instead.
 SHORTCUT_LINK = ""
 SHORTCUT_FILE = Path(__file__).parent / "shortcuts" / "pivo-steps.shortcut"
+
+
+def page_context(request):
+    """What the step counter needs to know about the user's Apple Health link."""
+    link = StepSyncKey.objects.filter(user=request.user).first()
+    zone = timezone.get_current_timezone_name()
+    if link and "tz" in request.COOKIES and link.time_zone != zone:  # the user travelled
+        link.time_zone = zone
+        link.save(update_fields=["time_zone"])
+    return {"steps_synced": link and link.last_synced, "shortcut_link": SHORTCUT_LINK, "shortcut_file": reverse("steps_shortcut")}
 
 
 def _hash(key):
@@ -83,11 +94,11 @@ def sync_steps(request):
         data = json.loads(request.body)
         key = data["key"].strip()
     except (ValueError, KeyError, TypeError, AttributeError):
-        return _reply("Not connected. Open Steps in Pivo and tap Connect.", 400)
+        return _reply("Not connected. Open Pivo and tap Connect your steps.", 400)
 
     link = StepSyncKey.objects.select_related("user").filter(key_hash=_hash(key)).first()
     if link is None or not link.user.is_active:
-        return _reply("Not connected. Open Steps in Pivo and tap Connect.", 403)
+        return _reply("Not connected. Open Pivo and tap Connect your steps.", 403)
 
     try:
         steps = parse_steps(data.get("steps"))
