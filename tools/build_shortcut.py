@@ -13,7 +13,7 @@ from pathlib import Path
 
 SYNC_URL = "https://pivo-gym.vercel.app/api/steps/sync/"
 KEY_FILE = "pivo-key.txt"
-OUTPUT = Path(__file__).resolve().parent.parent / "static/shortcuts/Pivo Steps.shortcut"
+OUTPUT = Path(__file__).resolve().parent.parent / "fitness/shortcuts/pivo-steps.shortcut"
 
 actions = []
 

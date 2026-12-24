@@ -58,6 +58,7 @@ urlpatterns = [
     path("steps/add/", views.steps_add_manual, name="steps_add_manual"),
 
     path("api/steps/sync/", health_sync.sync_steps, name="sync_steps"),
+    path("steps/shortcut/", health_sync.shortcut_file, name="steps_shortcut"),
     path("api/steps/key/", health_sync.create_key, name="create_step_key"),
     path("api/steps/key/delete/", health_sync.delete_key, name="delete_step_key"),
 

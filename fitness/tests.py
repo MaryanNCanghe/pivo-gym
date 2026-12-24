@@ -150,6 +150,11 @@ class MealTests(PivoTestCase):
         self.client.post("/api/steps/key/delete/")
         self.assertEqual(self.sync(new, 7000).status_code, 403)
 
+    def test_shortcut_download(self):
+        res = self.client.get("/steps/shortcut/")
+        self.assertTrue(res.content.startswith(b"AEA1"))   # signed by Apple's tool
+        self.assertIn("Pivo Steps.shortcut", res["Content-Disposition"])
+
     def test_step_formats(self):
         from .health_sync import parse_steps
         for value, steps in [("5,432", 5432), ("5.432", 5432), ("5\u202f432", 5432), ("5432 count", 5432),

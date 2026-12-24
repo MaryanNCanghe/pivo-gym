@@ -67,7 +67,7 @@
     <p class="text-muted-pivo">Your iPhone counts your steps all day, even when it's locked. Send them to Pivo:</p>
     <ol class="sync-steps" id="syncSteps">
       <li>
-        <a class="btn-outline-min" href="{% if shortcut_link %}{{ shortcut_link }}{% else %}{% static 'shortcuts/Pivo Steps.shortcut' %}{% endif %}">Add shortcut</a>
+        <a class="btn-outline-min" href="{% if shortcut_link %}{{ shortcut_link }}{% else %}{% url 'steps_shortcut' %}{% endif %}">Add shortcut</a>
         <small>Tap Add Shortcut, then come back here.</small>
       </li>
       <li>

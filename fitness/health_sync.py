@@ -3,12 +3,13 @@ import hashlib
 import json
 import re
 import secrets
+from pathlib import Path
 
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from .models import StepSyncKey, set_day_steps, update_today_summary
 from .timezones import parse_zone
@@ -18,6 +19,7 @@ MAX_STEPS = 150_000
 # The shortcut's iCloud link, which opens straight in the Shortcuts app.
 # While empty, the signed file made by tools/build_shortcut.py is offered instead.
 SHORTCUT_LINK = ""
+SHORTCUT_FILE = Path(__file__).parent / "shortcuts" / "pivo-steps.shortcut"
 
 
 def _hash(key):
@@ -60,6 +62,13 @@ def create_key(request):
 def delete_key(request):
     StepSyncKey.objects.filter(user=request.user).delete()
     return JsonResponse({"ok": True})
+
+
+@require_GET
+def shortcut_file(request):
+    # Shortcuts names it after the file, and Connect opens it by that name
+    return HttpResponse(SHORTCUT_FILE.read_bytes(), content_type="application/octet-stream",
+                        headers={"Content-Disposition": 'attachment; filename="Pivo Steps.shortcut"'})
 
 
 def _reply(text, status=200):
