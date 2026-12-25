@@ -1236,7 +1236,7 @@
 .ex-result-item { flex-wrap: wrap; }
 .ex-result-form { flex-basis: 100%; }
 .ex-result-form:empty { display: none; }
-.exercise-item .added-note { color: #b0126a; }
+.exercise-item .added-note { color: var(--muted); }
 .exercise-header { gap: .5rem; }
 .exercise-header .exercise-actions { align-items: center; margin-top: 0; }
 .exercise-header .exercise-actions button:not(.remove-ex-btn) { color: #b0126a; min-height: 40px; padding: 0 .5rem; }
@@ -1257,3 +1257,51 @@
 .log-banner h3 { font-size: 1.7rem; font-weight: 800; margin: 0 0 .25rem; }
 .log-banner p { font-weight: 500; margin: 0 0 1.1rem; }
 .log-banner-button { background: #fff; border-radius: 999px; color: #c2185b; font-size: 1.05rem; font-weight: 800; padding: .8rem 1.4rem; }
+
+/* Create / Edit Workout: small, calm text */
+.builder .page-header { align-items: center; flex-direction: row; gap: .75rem; margin-bottom: 1rem; }
+.builder h2 { color: var(--pebble); font-size: 1.2rem; font-weight: 800; margin: 0; }
+.builder .page-header .btn { border-radius: 999px; font-size: .8rem; font-weight: 600; min-height: 38px; padding: .3rem .9rem; width: auto; }
+.builder h5 { font-size: .95rem; margin-bottom: .6rem; }
+.builder .card > label,
+.builder-label { color: var(--muted); display: block; font-size: .8rem; font-weight: 600; margin-bottom: .3rem; }
+.builder hr { border-color: var(--border); margin: 1.1rem 0; opacity: 1; }
+.builder .card:hover { transform: none; }
+
+/* Under 16px, an iPhone zooms the whole page in when the box is tapped */
+.builder #workout-name,
+.builder #exercise-search { font-size: 16px; margin-bottom: .9rem; min-height: 42px; }
+.builder #exercise-search { margin-bottom: 0; }
+.builder .exercise-sets input { font-size: 16px; height: 36px; width: 56px; }
+
+.builder .day-picker { display: grid; gap: 4px; grid-template-columns: repeat(7, 1fr); max-width: 420px; }
+.builder .day-btn { font-size: .75rem; font-weight: 600; min-height: 38px; padding: 0; }
+
+.builder .ex-result-name,
+.builder .exercise-item strong { font-size: .85rem; font-weight: 600; margin: 0; }
+.builder .ex-result-item { padding-left: 0; padding-right: 0; }
+.builder .ex-add-btn { font-weight: 600; min-height: 34px; padding: 0 .9rem; }
+.builder .exercise-item { box-shadow: none; margin: 0; padding: .7rem .8rem; }
+.builder #selected-exercises { gap: .5rem; margin: 0; }
+.builder .exercise-actions button { font-size: .8rem; }
+.builder .exercise-sets { padding-left: 0; }
+.builder .add-set-btn { background: var(--oat); color: #b0126a; font-size: .8rem; min-height: 38px; }
+.builder .add-set-btn:hover { background: var(--dusk); }
+.builder #save-workout-btn { border-radius: 999px; font-size: .92rem; min-height: 46px; padding: 0; }
+.builder .exercise-credit { font-size: .7rem; margin-top: 1.25rem; }
+
+@media (max-width: 640px) {
+  .builder .card { border: 0; box-shadow: none; padding: 0; }   /* no box inside a box: more room */
+}
+
+/* The eye beside an exercise, and what it opens */
+.ex-preview-btn,
+.exercise-actions .ex-preview-btn { align-items: center; background: none; border-radius: 50%; color: #b0126a; display: flex; flex: none; height: 40px; justify-content: center; padding: 0; width: 40px; }
+.ex-preview-btn[aria-expanded="true"],
+.exercise-actions .ex-preview-btn[aria-expanded="true"] { background: var(--oat); }
+.exercise-row-head { align-items: center; display: flex; gap: .5rem; justify-content: space-between; }
+.exercise-row-head strong { font-size: .9rem; margin: 0; }
+.exercise-guide { flex-basis: 100%; margin-top: .75rem; }
+.exercise-guide[hidden] { display: none; }
+.exercise-guide ol { color: var(--pebble); font-size: .82rem; line-height: 1.55; margin: .75rem 0 0; padding-left: 1.2rem; }
+.exercise-guide li { margin-bottom: .3rem; }

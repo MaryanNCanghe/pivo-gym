@@ -4,6 +4,34 @@
 const byId = id => document.getElementById(id);
 const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
+// People who turned on reduced motion get the still image
+function demoImage(animation, name) {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const src = still ? animation.replace("/small/", "/still/").replace(".webp", ".png") : animation;
+  return `<img src="${src}" alt="${esc(name)}" loading="lazy" onerror="this.remove()">`;
+}
+
+// The eye beside an exercise: shows how it is done, right under it
+function eyeButton(ex, onclick, open = false) {
+  if (!(ex.media_url || ex.animation || ex.instructions?.length)) return "";
+  return `<button type="button" class="ex-preview-btn" aria-expanded="${open}" aria-label="How to do ${esc(ex.name)}" onclick="${onclick}">
+    <svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg>
+  </button>`;
+}
+
+function guideHTML(ex) {
+  const animation = ex.media_url || ex.animation;
+  const steps = ex.instructions || [];
+  return (animation ? `<div class="ex-preview-media">${demoImage(animation, `How to do ${ex.name}`)}</div>` : "")
+    + (steps.length ? `<ol>${steps.map(step => `<li>${esc(step)}</li>`).join("")}</ol>` : "");
+}
+
+function toggleGuide(guide, eye, ex) {
+  guide.hidden = !guide.hidden;
+  guide.innerHTML = guide.hidden ? "" : guideHTML(ex);
+  eye.setAttribute("aria-expanded", !guide.hidden);
+}
+
 function setText(s) {
   if (s.minutes) {
     const seconds = Math.round(s.minutes * 60);

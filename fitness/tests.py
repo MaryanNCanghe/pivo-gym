@@ -331,6 +331,7 @@ class WorkoutTests(PivoTestCase):
         got = self.client.get(f"/api/workouts/get/{saved['id']}/").json()["exercises"]
         self.assertEqual({ex["name"]: ex["media_url"] for ex in got}, {
             "Barbell Hip Thrust": openreps.media("Barbell_Hip_Thrust")["animation"], "Zottman Curl": ""})
+        self.assertEqual({ex["name"]: bool(ex["instructions"]) for ex in got}, {"Barbell Hip Thrust": True, "Zottman Curl": False})
 
     def test_add_to_workout_from_the_library(self):
         call_command("seed_exercises", verbosity=0)

@@ -1,10 +1,3 @@
-// People who turned on reduced motion get the still image
-function demoImage(animation, name) {
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const src = still ? animation.replace("/small/", "/still/").replace(".webp", ".png") : animation;
-  return `<img src="${src}" alt="${esc(name)}" loading="lazy" onerror="this.remove()">`;
-}
-
 let exercises = [];
 let results = [];   // what the search found
 let workoutId = null;
@@ -34,18 +27,11 @@ function renderSearchResults(items) {
         <span class="added-note" data-name="${esc(ex.name)}"></span>
       </div>
       <div class="ex-result-actions">
-        <button type="button" class="ex-preview-btn" onclick="togglePreview(${i})" aria-label="Preview ${esc(ex.name)}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg>
-        </button>
+        ${eyeButton(ex, `toggleResult(${i}, this)`)}
         <button type="button" class="ex-add-btn" onclick="addExercise(${i})">Add</button>
       </div>
+      <div class="exercise-guide" id="preview-${i}" hidden></div>
       <div class="ex-result-form" id="form-${i}"></div>
-    </li>
-    <li class="ex-preview-row hidden" id="preview-${i}">
-      <div class="ex-preview-media">${ex.animation ? demoImage(ex.animation, ex.name) : '<span style="color:var(--muted);font-size:.8rem;">No preview</span>'}</div>
-      <div class="ex-preview-tags">
-        ${[...new Set([ex.category, ex.target, ex.equipment].filter(Boolean))].map(t => `<span>${esc(t)}</span>`).join("")}
-      </div>
     </li>
   `).join("")}</ul>`;
 
@@ -53,8 +39,8 @@ function renderSearchResults(items) {
   showAdded();
 }
 
-function togglePreview(index) {
-  document.getElementById(`preview-${index}`)?.classList.toggle("hidden");
+function toggleResult(i, eye) {
+  toggleGuide(document.getElementById(`preview-${i}`), eye, results[i]);
 }
 
 function addExercise(index) {
@@ -67,6 +53,7 @@ function addExercise(index) {
       equipment: ex.equipment,
       target: ex.target,
       media_url: ex.animation,
+      instructions: ex.instructions,
       sets
     });
     renderSelectedExercises();
@@ -113,6 +100,7 @@ function renderSelectedExercises() {
           <span class="added-note" data-sets="${i}"></span>
         </div>
         <div class="exercise-actions">
+          ${eyeButton(ex, `toggleAdded(${i}, this)`, ex.seen)}
           <button type="button" aria-expanded="${Boolean(ex.open)}" onclick="toggleSets(${i})">${ex.open ? "Done" : "Edit"}</button>
           <button type="button" class="remove-ex-btn" aria-label="Remove ${esc(ex.name)}" onclick="removeExercise(${i})">✕</button>
         </div>
@@ -126,11 +114,16 @@ function renderSelectedExercises() {
           </li>
         `).join("")}
       </ul>
-      <button type="button" class="add-set-btn" onclick="addSet(${i})">Add set</button>
-      ${ex.media_url ? `<button type="button" class="set-form-cancel" onclick="openMedia('${ex.media_url}')">Preview</button>` : ""}` : ""}
+      <button type="button" class="add-set-btn" onclick="addSet(${i})">Add set</button>` : ""}
+      <div class="exercise-guide"${ex.seen ? "" : " hidden"}>${ex.seen ? guideHTML(ex) : ""}</div>
     </li>
   `).join("");
   showAdded();
+}
+
+function toggleAdded(i, eye) {
+  exercises[i].seen = !exercises[i].seen;   // stays open while the sets are changed
+  toggleGuide(eye.closest(".exercise-item").querySelector(".exercise-guide"), eye, exercises[i]);
 }
 
 function toggleSets(i) {
@@ -167,17 +160,6 @@ function removeExercise(index) {
 }
 
 
-function renderMedia(url) {
-  return url
-    ? demoImage(url, "Exercise preview")
-    : "<p>No preview available.</p>";
-}
-
-function openMedia(url) {
-  document.getElementById("media-container").innerHTML = renderMedia(url);
-  document.getElementById("media-modal").classList.remove("hidden");
-}
-
 async function loadWorkout(id) {
   try {
     const res = await fetch(`/api/workouts/get/${id}/`, { cache: "no-store" });
@@ -199,6 +181,7 @@ async function loadWorkout(id) {
       equipment: ex.equipment,
       target: ex.target,
       media_url: ex.media_url,
+      instructions: ex.instructions,
       sets: ex.sets || []
     }));
 
@@ -217,6 +200,7 @@ document.addEventListener("DOMContentLoaded", () => {
   workoutId = params.get("id");
 
   if (workoutId) {
+    byId("builder-title").textContent = "Edit Workout";
     loadWorkout(workoutId);
     // Back button: exercises may have been added from the library meanwhile, and saving old ones would lose them
     window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
@@ -229,16 +213,6 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.classList.toggle("active");
     });
   });
-
-  document.getElementById("close-media")
-    ?.addEventListener("click", () => {
-      document.getElementById("media-modal").classList.add("hidden");
-    });
-
-  document.querySelector(".media-backdrop")
-    ?.addEventListener("click", () => {
-      document.getElementById("media-modal").classList.add("hidden");
-    });
 
   let searchTimeout;
   document.getElementById("exercise-search")

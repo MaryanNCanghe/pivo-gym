@@ -760,9 +760,10 @@ def api_get_workout(request, id):
         return HttpResponseBadRequest("Not found")
 
     exercises = w.exercises.order_by("id").prefetch_related("sets")
-    animations = openreps.animations_by_name([ex.name for ex in exercises])
+    guides = openreps.guides_by_name([ex.name for ex in exercises])
     exs = []
     for ex in exercises:
+        guide = guides.get(ex.name, {})
         exs.append({
             "id": ex.id,
             "api_id": ex.api_id,
@@ -770,7 +771,8 @@ def api_get_workout(request, id):
             "category": ex.category,
             "target": ex.target,
             "equipment": ex.equipment,
-            "media_url": animations.get(ex.name, ""),   # saved links may be the old photos
+            "media_url": guide.get("animation", ""),   # saved links may be the old photos
+            "instructions": guide.get("instructions", []),
             "sets": _sets(ex),
         })
 

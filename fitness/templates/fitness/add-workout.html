@@ -12,10 +12,10 @@
 
 {% block body %}
 
-<section class="workout-section">
+<section class="workout-section builder">
 
   <header class="page-header">
-    <h2>Create Workout</h2>
+    <h2 id="builder-title">Create Workout</h2>
 
     <a href="/exercise-list/" class="btn btn-outline-min">
       Exercise Library
@@ -24,11 +24,11 @@
 
   <div class="card">
 
-    <label>Workout name</label>
+    <label for="workout-name">Workout name</label>
     <input id="workout-name" placeholder="Push Day">
 
-    <label>Days</label>
-    <div class="day-picker">
+    <span class="builder-label">Days</span>
+    <div class="day-picker" role="group" aria-label="Days">
       {% for d in days %}
       <button
         type="button"
@@ -53,6 +53,7 @@
     <input
       id="exercise-search"
       placeholder="Search exercise…"
+      aria-label="Search exercise"
     >
 
     <div id="exercise-results"></div>
@@ -69,22 +70,6 @@
 
   </div>
 </section>
-
-<div id="media-modal" class="media-modal hidden">
-
-  <div class="media-backdrop"></div>
-
-  <div class="media-content">
-
-    <button id="close-media" class="media-close-btn">
-    X
-    </button>
-
-    <div id="media-container"></div>
-
-  </div>
-
-</div>
 
 {% include "fitness/_set-form.html" %}
 

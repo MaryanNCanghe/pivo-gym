@@ -57,6 +57,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 });
 
+const opened = {};   // workout id -> its exercises
+
+function toggleRow(id, i, eye) {
+  toggleGuide(eye.closest(".exercise-row").querySelector(".exercise-guide"), eye, opened[id][i]);
+}
+
 async function toggleWorkout(id, btn) {
 
   const el = document.getElementById(`workout-expand-${id}`);
@@ -75,14 +81,18 @@ async function toggleWorkout(id, btn) {
   try {
     const res = await fetch(`/api/workouts/get/${id}/`);
     const data = await res.json();
+    opened[id] = data.exercises;
 
     el.innerHTML = `
       <div class="workout-details">
 
-        ${data.exercises.map(ex => `
+        ${data.exercises.map((ex, i) => `
           <div class="exercise-row">
 
-            <strong>${esc(ex.name)}</strong>
+            <div class="exercise-row-head">
+              <strong>${esc(ex.name)}</strong>
+              ${eyeButton(ex, `toggleRow(${id}, ${i}, this)`)}
+            </div>
 
             <div class="exercise-sets-view">
               ${(ex.sets || []).map(s => `
@@ -91,6 +101,8 @@ async function toggleWorkout(id, btn) {
                 </span>
               `).join("")}
             </div>
+
+            <div class="exercise-guide" hidden></div>
 
           </div>
         `).join("")}
