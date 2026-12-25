@@ -6,6 +6,8 @@
 {% block head %}
   <link rel="stylesheet" href="{% static 'css/workouts.css' %}">
   <script src="{% static 'js/workouts.js' %}" defer></script>
+  <script src="{% static 'js/workout-sets.js' %}" defer></script>
+  <script src="{% static 'js/log-workout.js' %}" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -19,13 +21,7 @@
 
 <div class="cards-grid">
 
-<a href="{% url 'log_workout' %}" class="section log-banner" style="--photo:url('https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=800')">
-      <h3>Log workout</h3>
-      <p>Open, follow and edit your saved workouts.</p>
-      <span class="log-banner-button">Open my workouts <span aria-hidden="true">→</span></span>
-    </a>
-
-  <section class="section goal-card">
+<section class="section goal-card">
     <div class="goal-head">
       <h3 class="h5 m-0">Weekly sessions goal</h3>
       <button id="goal-toggle" class="goal-edit-link" type="button">Edit</button>
@@ -71,6 +67,11 @@
         <button class="btn btn-primary" id="completeDayBtn" type="button">Complete day</button>
       </div>
     </div>
+  </section>
+
+  <section class="section my-workouts" id="my-workouts">
+    <h3 class="h5">My workouts</h3>
+    <div id="workout-list"></div>
   </section>
 
   <section class="section photo-banner" style="--photo:url('https://images.pexels.com/photos/4397833/pexels-photo-4397833.jpeg?auto=compress&cs=tinysrgb&w=800')">
@@ -125,4 +126,5 @@
 
   </div>
 
+{% include "fitness/_openreps.html" %}
 {% endblock %}

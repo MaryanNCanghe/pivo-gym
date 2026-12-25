@@ -12,7 +12,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const data = await res.json();
 
     if (!data.workouts || !data.workouts.length) {
-      container.innerHTML = `<div>No workouts yet.</div>`;
+      container.innerHTML = `<p>No workouts yet. <a href="/add-workout/">Create your first one</a></p>`;
       return;
     }
 
