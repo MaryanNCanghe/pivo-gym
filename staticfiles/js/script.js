@@ -34,10 +34,12 @@ async function jsonPost(url, body) {
 // What is left to eat today: burned calories come off the food. Used on Home and Meals
 function showCaloriesLeft({ goal, summary, burned }) {
   const eaten = summary.calories || 0;
-  document.getElementById("calories-left").textContent =
-    goal.calories ? Math.max(0, goal.calories - eaten + burned) : 0;
-  document.getElementById("calories-sum").textContent =
-    `🍽️ ${eaten.toLocaleString()} eaten − 🔥 ${burned.toLocaleString()} burned`;
+  const budget = goal.calories ? goal.calories + burned : 0;
+  document.getElementById("calories-left").textContent = Math.max(0, budget - eaten);
+  document.getElementById("calories-sum").textContent = budget
+    ? `${eaten.toLocaleString()} / ${budget.toLocaleString()}` : eaten.toLocaleString();
+  document.getElementById("calories-bar").style.width =
+    budget ? `${Math.min(100, eaten / budget * 100)}%` : "0%";
 }
 
 function localISODate() {
@@ -78,9 +80,11 @@ function showSteps(steps, goal) {
   const kcal = document.getElementById('steps-kcal');
   if (kcal) {
     const active = Number(kcal.dataset.active);   // from Apple Health
-    kcal.textContent = active
-      ? `🔥 ${active.toLocaleString()} kcal burned`
-      : `🔥 About ${Math.round(now * kcal.dataset.perStep).toLocaleString()} kcal burned`;
+    const burned = active || Math.round(now * kcal.dataset.perStep);
+    kcal.textContent = `${active || !burned ? "" : "~"}${burned.toLocaleString()} kcal`;
+    // Full when you burned what your whole step goal would burn
+    const full = target * kcal.dataset.perStep;
+    document.getElementById('steps-kcal-bar').style.width = full ? `${Math.min(100, burned / full * 100)}%` : '0%';
   }
   document.dispatchEvent(new Event('pivo:steps'));
 }

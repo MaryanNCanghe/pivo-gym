@@ -332,8 +332,6 @@ class CustomExercise(models.Model):
     target = models.CharField(max_length=100, blank=True)
     secondary_muscles = models.JSONField(default=list, blank=True)
     instructions = models.JSONField(default=list, blank=True)
-    image_url = models.URLField(max_length=500, blank=True)
-    gif_url = models.URLField(max_length=500, blank=True)
     level = models.CharField(max_length=50, blank=True)
     force = models.CharField(max_length=50, blank=True)
     mechanic = models.CharField(max_length=50, blank=True)

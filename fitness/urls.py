@@ -89,7 +89,6 @@ urlpatterns = [
     path("sw.js", views.pwa_sw, name="pwa_sw"),
     path("media/db/<str:name>", views.serve_stored_file, name="serve_stored_file"),
     path("api/exercises/search/", views.search_exercises, name="search_exercises"),
-    path("api/exercises/gif/", views.gif_proxy, name="gif_proxy"),
 
 
 path("meals/day/", views.meals_day),

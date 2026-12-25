@@ -51,7 +51,8 @@
 .exercise-grid {
   display: grid;
 
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: start;
 
   gap: 20px;
 }
@@ -79,11 +80,7 @@
 /* ✅ MEDIA */
 
 .exercise-media {
-  height: 170px;
-  background: #f4f5f6;
-}
-
-.exercise-media {
+  background: var(--ivory);
   aspect-ratio: 1;
   height: auto;
   display: flex;
@@ -91,12 +88,19 @@
   justify-content: center;
 }
 
-.exercise-media img,
-.exercise-media video {
+.exercise-media img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
+
+.exercise-media img,
+.ex-modal-media {
+  filter: url(#muscle-pink);
+}
+
+#exercise-more { display: block; margin: 1.5rem auto 0; }
+#exercise-more[hidden] { display: none; }
 
 /* ✅ CONTENT */
 
@@ -210,30 +214,6 @@
 }
 
 /* =========================
-   CARD VIDEO BADGE
-   ========================= */
-
-.exercise-media {
-  position: relative;
-}
-
-.ex-vid-badge {
-  position: absolute;
-  top: .45rem;
-  left: .5rem;
-  background: rgba(0,0,0,.52);
-  color: #fff;
-  font-size: .62rem;
-  font-weight: 700;
-  padding: .15rem .5rem;
-  border-radius: 20px;
-  letter-spacing: .04em;
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  pointer-events: none;
-}
-
-/* =========================
    EXERCISE DETAIL MODAL INNER
    ========================= */
 
@@ -261,6 +241,8 @@
   margin-bottom: .9rem;
 }
 
+.ex-modal-badges .badge { background: var(--oat); color: var(--pebble); }
+
 .ex-demo-label {
   font-size: .72rem;
   font-weight: 700;
@@ -274,8 +256,13 @@
   width: 100%;
   border-radius: 12px;
   display: block;
+  aspect-ratio: 1;
+}
+
+.ex-demo-media {
   margin-bottom: 1rem;
-  box-shadow: 0 2px 12px rgba(0,0,0,.08);
+  border-radius: 12px;
+  background: var(--ivory);
 }
 
 

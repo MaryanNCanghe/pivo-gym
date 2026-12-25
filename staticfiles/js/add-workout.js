@@ -5,6 +5,13 @@ function getCSRFToken() {
     ?.split("=")[1];
 }
 
+// People who turned on reduced motion get the still image
+function demoImage(animation, name) {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const src = still ? animation.replace("/small/", "/still/").replace(".webp", ".png") : animation;
+  return `<img src="${src}" alt="${name}" loading="lazy" onerror="this.remove()">`;
+}
+
 let exercises = [];
 let workoutId = null;
 
@@ -36,7 +43,7 @@ function renderSearchResults(items) {
       </div>
     </li>
     <li class="ex-preview-row hidden" id="preview-${i}">
-      <div class="ex-preview-media">${ex.url ? `<img src="${ex.url}" alt="${ex.name}">` : '<span style="color:var(--muted);font-size:.8rem;">No preview</span>'}</div>
+      <div class="ex-preview-media">${ex.animation ? demoImage(ex.animation, ex.name) : '<span style="color:var(--muted);font-size:.8rem;">No preview</span>'}</div>
       <div class="ex-preview-tags">
         ${ex.category ? `<span>${ex.category}</span>` : ""}
         ${ex.target ? `<span>${ex.target}</span>` : ""}
@@ -61,7 +68,7 @@ function addExercise(ex) {
     category: ex.category,
     equipment: ex.equipment,
     target: ex.target,
-    media_url: ex.url,
+    media_url: ex.animation,
     sets: []
   });
 
@@ -80,9 +87,9 @@ function renderSelectedExercises() {
 
         <div class="exercise-actions">
 
-          <button onclick="openMedia('${ex.media_url}')">
+          ${ex.media_url ? `<button onclick="openMedia('${ex.media_url}')">
             Preview
-          </button>
+          </button>` : ""}
 
           <button class="remove-ex-btn"
             onclick="removeExercise(${i})">
@@ -145,7 +152,7 @@ function removeExercise(index) {
 
 function renderMedia(url) {
   return url
-    ? `<img src="${url}" alt="Exercise preview" style="max-width:100%;">`
+    ? demoImage(url, "Exercise preview")
     : "<p>No preview available.</p>";
 }
 

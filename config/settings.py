@@ -144,6 +144,9 @@ STORAGES = {
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Where the exercise animations are loaded from (no slash at the end)
+OPENREPS_MEDIA = 'https://murillowelsi.github.io/openreps/media'
+
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'index'
 LOGOUT_REDIRECT_URL = 'index'

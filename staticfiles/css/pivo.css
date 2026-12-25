@@ -375,3 +375,57 @@ a:hover { color: var(--fern); }
 .alarm-dialog p { color: var(--muted); }
 .alarm-dialog button { width: 100%; border-radius: 999px; }
 .alarm-dialog button + button { margin-top: .6rem; }
+
+/* Label, bar and number: macros, calories and calories burned */
+.macro-row{
+  display:grid;
+  grid-template-columns:70px 1fr 84px;
+  gap:.5rem;
+  align-items:center;
+  font-size:.8rem;
+  color:var(--pebble);
+}
+
+.macro-row .bar{
+  height:6px;
+  background:var(--oat);
+  border-radius:6px;
+  overflow:hidden;
+}
+
+.macro-row .bar div{
+  height:100%;
+  width:0%;
+  border-radius:6px;
+}
+
+.macro-row.protein .bar div{
+  background:var(--fern);
+}
+
+.macro-row.carbs .bar div{
+  background:var(--dusk);
+}
+
+.macro-row.fat .bar div{
+  background:var(--olive);
+}
+
+.macro-row small{
+  text-align:right;
+  white-space:nowrap;
+}
+
+.macro-row.calories .bar div,
+.macro-row.burned .bar div{
+  background:var(--olive);
+}
+
+.macro-row.burned{
+  grid-template-columns:auto 1fr auto;
+}
+
+/* OpenReps credit and pink filter, see _openreps.html */
+.exercise-filter { position: absolute; }
+.exercise-credit { margin: 2rem 0 0; text-align: center; font-size: .8rem; color: var(--muted); }
+.exercise-credit a { color: var(--olive); text-decoration: underline; }

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import json
 import os
 import urllib.parse
+from django.conf import settings
 from django.db import models
 from django.db.models import Q, Sum
 
@@ -20,7 +21,7 @@ from django.utils import timezone
 from django.utils.timezone import localdate
 from django.views.decorators.http import require_GET, require_POST
 
-from . import burn, foods, health_sync, reminders, topics
+from . import burn, foods, health_sync, openreps, reminders, topics
 from .utils import get_daily_goal, profile_complete
 from .models import (
     MealEntry, DailyGoal, DailySummary, set_day_steps, update_today_summary,
@@ -729,6 +730,7 @@ def api_get_workout(request, id):
     except Workout.DoesNotExist:
         return HttpResponseBadRequest("Not found")
 
+    animations = openreps.animations_by_name([ex.name for ex in w.exercises.all()])
     exs = []
     for ex in w.exercises.all():
         exs.append({
@@ -738,7 +740,7 @@ def api_get_workout(request, id):
             "category": ex.category,
             "target": ex.target,
             "equipment": ex.equipment,
-            "media_url": ex.media_url,
+            "media_url": animations.get(ex.name, ""),   # saved links may be the old photos
             "sets": [
                 {
                     "reps": s.reps,
@@ -896,6 +898,7 @@ def search_exercises(request):
     body_part = request.GET.get("bodyPart", "").strip().lower()
     equipment = request.GET.get("equipment", "").strip().lower()
     limit = min(_int_param(request, "limit", 20), 100)
+    start = (_int_param(request, "page", 1) - 1) * limit
 
     if not CustomExercise.objects.exists():
         return JsonResponse({"items": [], "count": 0, "seeded": False})
@@ -915,31 +918,31 @@ def search_exercises(request):
             Q(body_part__icontains=body_part) |
             Q(category__icontains=body_part)
         )
-    if equipment:
+    if equipment == "none":
+        qs = qs.filter(equipment="")
+    elif equipment:
         qs = qs.filter(equipment__icontains=equipment)
 
-    qs = qs.order_by('name')[:limit]
+    total = qs.count()
+    qs = qs.order_by('name', 'id')[start:start + limit]
 
     items = []
     for ex in qs:
-        url = ex.gif_url or ex.image_url
-        url2 = url.replace("/0.jpg", "/1.jpg") if url and "/0.jpg" in url else url
         items.append({
             "id": f"db_{ex.id}",
             "name": ex.name,
             "category": ex.target or ex.body_part,
-            "url": url,
-            "url2": url2,
             "equipment": ex.equipment,
             "target": ex.target,
             "instructions": ex.instructions,
             "level": ex.level,
+            **openreps.media(ex.external_id),
         })
 
     if not items:
-        return JsonResponse({"items": [], "count": 0, "seeded": True})
+        return JsonResponse({"items": [], "count": 0, "total": total, "seeded": True})
 
-    return JsonResponse({"items": items, "count": len(items)})
+    return JsonResponse({"items": items, "count": len(items), "total": total})
 
 
 def pwa_manifest(request):
@@ -976,6 +979,8 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Exercise animations are large: load them straight from the web, never save them here
+  if (e.request.url.startsWith('OPENREPS_MEDIA')) return;
   // Never keep health data or private chats in the browser cache
   const path = new URL(e.request.url).pathname;
   if (['/period/', '/reminders/', '/api/cycle/', '/api/reminders/', '/api/groups/', '/community/groups/', '/steps/shortcut/'].some(p => path.startsWith(p))) return;
@@ -1003,7 +1008,7 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil(clients.matchAll({ type: 'window' }).then(open =>
     open.length ? open[0].focus().then(w => w.navigate(e.notification.data)) : clients.openWindow(e.notification.data)));
 });
-""".strip()
+""".strip().replace("OPENREPS_MEDIA", settings.OPENREPS_MEDIA)
     return HttpResponse(sw, content_type="application/javascript")
 
 
@@ -1019,25 +1024,6 @@ def serve_stored_file(request, name):
         return resp
     except StoredFile.DoesNotExist:
         return HttpResponse(status=404)
-
-
-def gif_proxy(request):
-    """Proxy WorkoutX GIF so the API key never leaves the server and CORS is avoided."""
-    from workoutx import WorkoutX
-    filename = request.GET.get("f", "").strip()
-    if not filename:
-        return JsonResponse({"error": "missing f param"}, status=400)
-    api_key = os.environ.get("WORKOUTX_API_KEY")
-    if not api_key:
-        return JsonResponse({"error": "WORKOUTX_API_KEY not set"}, status=503)
-    try:
-        wx = WorkoutX(api_key=api_key)
-        data = wx.gifs.get(filename)
-        resp = HttpResponse(data, content_type="image/gif")
-        resp["Cache-Control"] = "public, max-age=86400"
-        return resp
-    except Exception as e:
-        return JsonResponse({"error": str(e), "filename": filename}, status=404)
 
 
 from datetime import timedelta

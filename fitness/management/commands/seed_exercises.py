@@ -1,15 +1,14 @@
 """
-Seed the CustomExercise table from the bundled free-exercise-db dataset.
+Seed the CustomExercise table with the free-exercise-db exercises that have an OpenReps animation.
 
 Dataset: https://github.com/yuhonas/free-exercise-db
-Images:  https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/{id}/{n}.jpg
+Animations: see fitness/openreps.py
 """
 import gzip
 import json
 import os
 from django.core.management.base import BaseCommand
 
-IMAGE_BASE = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises"
 FIXTURE = os.path.join(os.path.dirname(__file__), "..", "..", "fixtures", "exercises.json.gz")
 
 
@@ -44,8 +43,6 @@ class Command(BaseCommand):
             ex_id = ex.get("id", "")
             if not ex_id:
                 continue
-            images = ex.get("images", [])
-            image_url = f"{IMAGE_BASE}/{images[0]}" if images else ""
             # primaryMuscles is camelCase in the free-exercise-db JSON
             primary = ex.get("primaryMuscles") or []
             secondary = ex.get("secondaryMuscles") or []
@@ -59,21 +56,19 @@ class Command(BaseCommand):
                 target=primary[0] if primary else "",
                 secondary_muscles=secondary,
                 instructions=ex.get("instructions", []),
-                image_url=image_url,
-                gif_url=image_url,
                 level=ex.get("level") or "",
                 force=ex.get("force") or "",
                 mechanic=ex.get("mechanic") or "",
                 category=body_part,
             ))
 
-        # Single bulk query instead of 873 individual ones — runs in <1s vs ~20s
+        # Single bulk query instead of one per exercise
         CustomExercise.objects.bulk_create(
             objs,
             update_conflicts=True,
             update_fields=[
                 "name", "body_part", "equipment", "target", "secondary_muscles",
-                "instructions", "image_url", "gif_url", "level", "force", "mechanic", "category",
+                "instructions", "level", "force", "mechanic", "category",
             ],
             unique_fields=["external_id"],
         )

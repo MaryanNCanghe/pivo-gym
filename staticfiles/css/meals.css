@@ -132,43 +132,8 @@
    ========================================== */
 
 .macro-remaining{
-  margin-top:1.4rem;
+  margin-top:2.4rem;
 }
-
-.macro-row{
-  display:grid;
-  grid-template-columns:70px 1fr 40px;
-  gap:.5rem;
-  align-items:center;
-  font-size:.8rem;
-  color:var(--pebble);
-}
-
-.macro-row .bar{
-  height:6px;
-  background:var(--oat);
-  border-radius:6px;
-  overflow:hidden;
-}
-
-.macro-row .bar div{
-  height:100%;
-  width:0%;
-  border-radius:6px;
-}
-
-.macro-row.protein .bar div{
-  background:var(--fern);
-}
-
-.macro-row.carbs .bar div{
-  background:var(--dusk);
-}
-
-.macro-row.fat .bar div{
-  background:var(--olive);
-}
-
 
 /* ==========================================
    Goals / Pills

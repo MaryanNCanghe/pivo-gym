@@ -299,6 +299,12 @@
   object-fit: cover;
 }
 
+.ex-preview-media img,
+#media-container img {
+  aspect-ratio: 1;
+  filter: url(#muscle-pink);
+}
+
 .ex-preview-tags {
   display: flex;
   flex-wrap: wrap;

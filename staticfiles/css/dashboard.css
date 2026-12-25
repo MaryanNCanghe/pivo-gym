@@ -64,6 +64,8 @@
   transition: width 0.3s ease;
 }
 
+.stat-card .macro-row { font-size: .8rem; font-weight: 400; }
+
 /* ---------- Chart ---------- */
 
 .chart-box,

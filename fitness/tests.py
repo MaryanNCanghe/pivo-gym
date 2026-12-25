@@ -1,6 +1,7 @@
 import json
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from unittest import mock
@@ -8,7 +9,7 @@ from unittest import mock
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
-from . import foods
+from . import foods, openreps
 from .cycle import analyse, usable_lengths
 from .models import (
     WorkoutSession, ChatGroup, GroupMessage, Challenge, Comment, CustomExercise, CycleDay, DailySummary, MealEntry, Notification, Post,
@@ -304,11 +305,40 @@ class WorkoutTests(PivoTestCase):
 
     def test_seed_and_search(self):
         call_command("seed_exercises", verbosity=0)
-        self.assertEqual(CustomExercise.objects.count(), 873)
+        self.assertEqual(CustomExercise.objects.count(), 182)
         for ex in CustomExercise.objects.all():
             self.assertLessEqual(len(ex.external_id), 50)
         r = self.client.get("/api/exercises/search/?bodyPart=biceps&limit=x")
         self.assertEqual(r.json()["count"], 20)
+
+    def test_exercise_library_reaches_everything(self):
+        call_command("seed_exercises", verbosity=0)
+        get = lambda query: self.client.get(f"/api/exercises/search/?{query}").json()
+        items = [ex for page in range(1, 5) for ex in get(f"limit=50&page={page}")["items"]]
+        self.assertEqual((len({ex["id"] for ex in items}), get("limit=50")["total"]), (182, 182))
+        self.assertTrue(all("/female/" in ex["still"] and "/female/" in ex["animation"] for ex in items))
+        self.assertEqual(get("limit=50&page=5")["items"], [])
+        self.assertEqual(get("q=Zottman")["total"], 0)
+
+    def test_saved_workouts_never_show_the_old_photos(self):
+        call_command("seed_exercises", verbosity=0)
+        old = "https://example.com/man.jpg"
+        saved = self.post_json("/api/workouts/save/", {"name": "Legs", "days": [], "exercises": [
+            {"name": "Barbell Hip Thrust", "media_url": old}, {"name": "Zottman Curl", "media_url": old}]}).json()
+        got = self.client.get(f"/api/workouts/get/{saved['id']}/").json()["exercises"]
+        self.assertEqual({ex["name"]: ex["media_url"] for ex in got}, {
+            "Barbell Hip Thrust": openreps.media("Barbell_Hip_Thrust")["animation"], "Zottman Curl": ""})
+
+    def test_exercise_animations_are_female_and_not_cached(self):
+        call_command("seed_exercises", verbosity=0)
+        known = set(CustomExercise.objects.values_list("external_id", flat=True))
+        self.assertEqual(set(openreps.MATCHES), known)
+        ex = self.client.get("/api/exercises/search/?q=Barbell Hip Thrust").json()["items"][0]
+        base = settings.OPENREPS_MEDIA
+        self.assertEqual(ex["still"], f"{base}/female/still/barbell-hip-thrust.png")
+        self.assertEqual(ex["animation"], f"{base}/female/small/barbell-hip-thrust.webp")
+        self.assertEqual(openreps.media("Zottman_Curl"), {"still": "", "animation": ""})
+        self.assertContains(self.client.get("/sw.js"), f"startsWith('{base}')")
 
 
 class CommunityTests(PivoTestCase):

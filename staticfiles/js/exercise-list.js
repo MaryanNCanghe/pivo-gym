@@ -1,127 +1,117 @@
-const EX_API = {
-  search: "/api/exercises/search/"
-};
+const SEARCH_URL = "/api/exercises/search/";
+const PAGE_SIZE = 50;
 
-let _animInterval = null;
+let exercises = [];   // everything on the page so far
+let filters = new URLSearchParams();
+let page = 0;
+let request = 0;      // a newer search makes older answers useless
 
-function closeModal() {
-  if (_animInterval) { clearInterval(_animInterval); _animInterval = null; }
-  document.getElementById("exercise-modal").classList.add("hidden");
-}
+const byId = id => document.getElementById(id);
+const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const tags = (values, cls = "") => [...new Set(values.filter(Boolean))]
+  .map(v => `<span${cls && ` class="${cls}"`}>${esc(v)}</span>`).join("");
 
 document.addEventListener("DOMContentLoaded", () => {
-  loadInitialExercises();
-  initSearchForm();
+  const form = byId("exercise-search-form");
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    filters = new URLSearchParams(new FormData(form));
+    startList();
+  });
+  byId("exercise-more").addEventListener("click", loadPage);
 
-  document.getElementById("close-exercise")
-    ?.addEventListener("click", closeModal);
+  const results = byId("exercise-results");
+  results.addEventListener("click", e => {
+    const card = e.target.closest(".exercise-card");
+    if (card) openExercise(exercises[card.dataset.index]);
+  });
+  // No photo is better than a broken one. "error" does not bubble, so catch it on the way down
+  results.addEventListener("error", e => e.target.closest(".exercise-media")?.remove(), true);
 
-  document.getElementById("exercise-modal")
-    ?.addEventListener("click", (e) => {
-      if (e.target === e.currentTarget) closeModal();
-    });
+  byId("close-exercise").addEventListener("click", closeModal);
+  byId("exercise-modal").addEventListener("click", e => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+  startList();
 });
 
-async function loadInitialExercises() {
-  const container = document.getElementById("exercise-results");
-  container.innerHTML = "<p>Loading…</p>";
+function startList() {
+  exercises = [];
+  page = 0;
+  byId("exercise-count").textContent = "";
+  byId("exercise-results").innerHTML = "<p>Loading…</p>";
+  byId("exercise-more").hidden = true;
+  loadPage();
+}
+
+async function loadPage() {
+  const mine = ++request;
+  const more = byId("exercise-more");
+  const results = byId("exercise-results");
+  more.disabled = true;
   try {
-    const res = await fetch(`${EX_API.search}?limit=50`);
+    const params = new URLSearchParams(filters);
+    params.set("limit", PAGE_SIZE);
+    params.set("page", page + 1);
+    const res = await fetch(`${SEARCH_URL}?${params}`);
+    if (!res.ok) throw new Error(res.status);
     const data = await res.json();
-    const items = Array.isArray(data) ? data : data.items || [];
-    if (!items.length) {
-      container.innerHTML = data.seeded === false
-        ? '<p style="color:var(--muted);">Exercise library is loading — check back in a minute after the first deploy.</p>'
-        : '<p style="color:var(--muted);">No exercises found.</p>';
-    } else {
-      renderExerciseCards(items);
+    if (mine !== request) return;
+
+    if (!page) {
+      results.innerHTML = data.items.length ? '<div class="exercise-grid"></div>'
+        : `<p class="text-muted-pivo">${data.seeded === false
+            ? "Exercise library is loading. Check back in a minute." : "No exercises found."}</p>`;
     }
+    page++;
+    const first = exercises.length;
+    exercises.push(...data.items);
+    results.querySelector(".exercise-grid")?.insertAdjacentHTML("beforeend",
+      data.items.map((ex, i) => cardHTML(ex, first + i)).join(""));
+    const total = data.total || 0;
+    byId("exercise-count").textContent = total ? `Showing ${exercises.length} of ${total} exercises` : "";
+    more.textContent = "Load more";
+    more.hidden = !data.items.length || exercises.length >= total;
   } catch {
-    container.innerHTML = "Failed to load exercises.";
+    if (mine !== request) return;
+    if (page) more.textContent = "Could not load. Try again";
+    else results.innerHTML = "<p>Failed to load exercises.</p>";
+  } finally {
+    if (mine === request) more.disabled = false;
   }
 }
 
-function initSearchForm() {
-  const form = document.getElementById("exercise-search-form");
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const container = document.getElementById("exercise-results");
-    container.innerHTML = "<p>Searching…</p>";
-    const params = new URLSearchParams(new FormData(form));
-    params.set("limit", "50");
-    const res = await fetch(`${EX_API.search}?${params}`);
-    const data = await res.json();
-    const items = Array.isArray(data) ? data : data.items || [];
-    if (!items.length) {
-      container.innerHTML = '<p style="color:var(--muted);">No exercises found for that search.</p>';
-    } else {
-      renderExerciseCards(items);
-    }
-  });
-}
-
-function renderExerciseCards(items) {
-  const container = document.getElementById("exercise-results");
-  window._exResults = items;
-  container.innerHTML = `
-    <div class="exercise-grid">
-      ${items.map((item, i) => `
-        <div class="exercise-card"
-          onclick="openExercise(window._exResults[${i}])">
-          <div class="exercise-media">
-            ${item.url
-              ? `<img src="${item.url}" alt="${item.name}" loading="lazy">`
-              : ""}
-            ${item.url ? '<span class="ex-vid-badge">3D · Demo</span>' : ""}
-          </div>
-          <div class="card-body">
-            <h6>${item.name}</h6>
-            <div class="exercise-tags">
-              ${item.category  ? `<span>${item.category}</span>`  : ""}
-              ${item.target    ? `<span>${item.target}</span>`    : ""}
-              ${item.equipment ? `<span>${item.equipment}</span>` : ""}
-            </div>
-          </div>
-        </div>
-      `).join("")}
-    </div>
-  `;
+function cardHTML(ex, index) {
+  return `
+    <div class="exercise-card" data-index="${index}">
+      ${ex.still ? `<div class="exercise-media"><img src="${esc(ex.still)}" alt="${esc(ex.name)}" loading="lazy"></div>` : ""}
+      <div class="card-body">
+        <h6>${esc(ex.name)}</h6>
+        <div class="exercise-tags">${tags([ex.target || ex.category, ex.equipment])}</div>
+      </div>
+    </div>`;
 }
 
 function openExercise(ex) {
-  if (_animInterval) { clearInterval(_animInterval); _animInterval = null; }
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const src = still ? ex.still : ex.animation;
+  const steps = ex.instructions || [];
 
-  const container = document.getElementById("exercise-full");
-  const steps = Array.isArray(ex.instructions) && ex.instructions.length
-    ? `<div class="ex-steps-label">How to do it</div>
-       <ol class="ex-steps-list">${ex.instructions.map(s => `<li>${s}</li>`).join("")}</ol>`
-    : "";
+  byId("exercise-full").innerHTML = `
+    <h5 class="ex-modal-title">${esc(ex.name)}</h5>
+    <div class="ex-modal-badges">${tags([ex.target || ex.category, ex.equipment, ex.level], "badge")}</div>
+    ${src ? `<div id="exercise-demo">
+      ${still ? "" : '<div class="ex-demo-label">3D Demo</div>'}
+      <div class="ex-demo-media"><img src="${esc(src)}" class="ex-modal-media" loading="lazy" alt="How to do ${esc(ex.name)}"></div>
+    </div>` : ""}
+    ${steps.length ? `<div class="ex-steps-label">How to do it</div>
+      <ol class="ex-steps-list">${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}`;
+  const demo = byId("exercise-demo");
+  demo?.querySelector("img").addEventListener("error", () => demo.remove());
+  byId("exercise-modal").classList.remove("hidden");
+}
 
-  container.innerHTML = `
-    <h5 class="ex-modal-title">${ex.name}</h5>
-    <div class="ex-modal-badges">
-      ${ex.category  ? `<span class="badge">${ex.category}</span>`  : ""}
-      ${ex.target    ? `<span class="badge">${ex.target}</span>`    : ""}
-      ${ex.equipment ? `<span class="badge">${ex.equipment}</span>` : ""}
-      ${ex.level     ? `<span class="badge">${ex.level}</span>`     : ""}
-    </div>
-    ${ex.url ? `
-      <div class="ex-demo-label">Exercise Demo</div>
-      <img id="exDemoImg" src="${ex.url}" class="ex-modal-media" alt="${ex.name}">
-    ` : ""}
-    ${steps}
-  `;
-
-  // Animate between frame 0 and frame 1 to create motion effect
-  if (ex.url && ex.url2 && ex.url !== ex.url2) {
-    const frames = [ex.url, ex.url2];
-    let frame = 0;
-    const img = document.getElementById("exDemoImg");
-    _animInterval = setInterval(() => {
-      frame = 1 - frame;
-      img.src = frames[frame];
-    }, 700);
-  }
-
-  document.getElementById("exercise-modal").classList.remove("hidden");
+function closeModal() {
+  byId("exercise-modal").classList.add("hidden");
+  byId("exercise-full").innerHTML = "";   // stops the animation
 }

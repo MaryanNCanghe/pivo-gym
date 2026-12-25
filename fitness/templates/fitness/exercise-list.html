@@ -29,14 +29,16 @@
       <option value="hamstrings">Hamstrings</option>
       <option value="chest">Chest</option>
       <option value="lats">Back (Lats)</option>
+      <option value="middle back">Middle Back</option>
       <option value="lower back">Lower Back</option>
       <option value="shoulders">Shoulders</option>
       <option value="biceps">Biceps</option>
       <option value="triceps">Triceps</option>
+      <option value="forearms">Forearms</option>
+      <option value="abductors">Abductors (outer thigh)</option>
+      <option value="adductors">Adductors (inner thigh)</option>
       <option value="calves">Calves</option>
       <option value="traps">Traps</option>
-      <option value="stretching">Stretching</option>
-      <option value="cardio">Cardio</option>
     </select>
 
     <select name="equipment">
@@ -45,10 +47,11 @@
       <option value="dumbbell">Dumbbell</option>
       <option value="cable">Cable</option>
       <option value="body only">Body Weight</option>
-      <option value="bands">Bands</option>
       <option value="kettlebells">Kettlebell</option>
       <option value="machine">Machine</option>
-      <option value="exercise ball">Exercise Ball</option>
+      <option value="e-z curl bar">EZ Bar</option>
+      <option value="other">Other</option>
+      <option value="none">Not listed</option>
     </select>
 
     <button type="submit" class="btn-primary">
@@ -57,7 +60,11 @@
 
   </form>
 
+  <p id="exercise-count" class="text-muted-pivo" role="status"></p>
   <div id="exercise-results"></div>
+  <button type="button" id="exercise-more" class="btn-outline-min" hidden>Load more</button>
+
+  {% include "fitness/_openreps.html" %}
 
 </section>
 

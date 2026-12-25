@@ -18,7 +18,7 @@ The app is designed for women, with a full pink and purple pastel theme througho
 
 - Register an account, set your fitness goal (lose / maintain / gain), and fill in your stats on the onboarding page
 - Reset a forgotten password via email link (Django built-in password reset flow)
-- Build workout templates by searching a library of 1000+ exercises with animated gifs, then log sessions with sets, reps, and weight
+- Build workout templates by searching a library of 182 exercises with 3D animations, then log sessions with sets, reps, and weight
 - Track your weekly sessions against a personal target with a live progress bar
 - Log meals manually, search any food by name using the USDA FoodData Central database with live autocomplete previews as you type, or take a photo and let Google Gemini estimate the macros
 - See your daily calorie, protein, carbs, and fat progress in real time
@@ -61,7 +61,7 @@ The app is designed for women, with a full pink and purple pastel theme througho
 
 `log-workout.js` — UI for logging an active workout session
 
-`exercise-list.js` — Browse and search the ExerciseDB exercise library
+`exercise-list.js` — Browse and search the exercise library
 
 `recipes.js` — Goal and meal type filter chips, card expand and collapse, add recipe form
 
@@ -97,7 +97,7 @@ The app is designed for women, with a full pink and purple pastel theme througho
 
 `steps.css` — Step display and entry form
 
-`exercise-list.css` — Exercise card grid with gif thumbnails
+`exercise-list.css` — Exercise card grid
 
 ### Templates (fitness/templates/fitness/)
 
@@ -129,7 +129,7 @@ The app is designed for women, with a full pink and purple pastel theme througho
 
 `log-workout.html` — Log sets and reps during a session
 
-`exercise-list.html` — Exercise browser with filters and gifs
+`exercise-list.html` — Exercise browser with filters and 3D animations
 
 `meals.html` — Full nutrition tracking page
 
@@ -159,7 +159,7 @@ StepSample — a step count entry (start, end, steps, source)
 
 Workout — a workout template (name, days as a JSON list)
 
-WorkoutExercise — an exercise inside a workout template (name, category, target, equipment, gif url)
+WorkoutExercise — an exercise inside a workout template (name, category, target, equipment, animation url)
 
 ExerciseSet — a set inside an exercise (reps, weight, unit, minutes)
 
@@ -177,13 +177,13 @@ Comment — a reply to a post (post, user, content, created_at)
 
 USDA FoodData Central (USDA_API_KEY) — returns real calorie and macro data when you search for a food
 
-RapidAPI ExerciseDB (RAPIDAPI_KEY, EXERCISEDB_HOST) — powers the exercise library with 1000+ exercises and animated gifs
+OpenReps (no key) — the female 3D exercise animations, CC BY 4.0. `OPENREPS_MEDIA` in the settings is their address
 
 Google Gemini 2.0 Flash (GEMINI_API_KEY) — analyses food photos and drives the AI coaching chat
 
 Email (optional, for password reset) — set EMAIL_HOST_USER and EMAIL_HOST_PASSWORD in .env to send real reset emails via SMTP. Without those, the reset link is printed to the terminal instead, which is fine for development.
 
-If you don't have the API keys set up, the app still works. Food search and the exercise library will just return nothing, and the AI chat switches to a built in offline response system. The community feed, password reset, and everything else works with no external keys.
+If you don't have the API keys set up, the app still works. Food search will just return nothing, and the AI chat switches to a built in offline response system. The community feed, password reset, and everything else works with no external keys.
 
 ---
 
@@ -222,9 +222,6 @@ Create a `.env` file in the `Pivo/` folder next to `manage.py`:
 
 ```env
 USDA_API_KEY=your_usda_key_here
-RAPIDAPI_KEY=your_rapidapi_key_here
-EXERCISEDB_BASE=https://exercisedb.p.rapidapi.com
-EXERCISEDB_HOST=exercisedb.p.rapidapi.com
 GEMINI_API_KEY=your_gemini_key_here
 
 # Optional — for sending real password reset emails
@@ -240,7 +237,6 @@ DEFAULT_FROM_EMAIL=your@gmail.com
 Where to get them:
 
 - USDA FoodData Central: free at api.nal.usda.gov
-- ExerciseDB: free tier on RapidAPI, search "exercisedb"
 - Google Gemini: free at aistudio.google.com (1500 requests per day)
 
 ---
