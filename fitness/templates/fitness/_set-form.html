@@ -1,0 +1,55 @@
+<!-- Waits here until "Add" is tapped, then moves under that exercise -->
+<div id="set-form-home" hidden>
+  <form id="set-form" class="set-form" novalidate>
+    <div class="set-form-modes">
+      <label><input type="radio" name="mode" value="reps" checked><span>Reps &amp; kg</span></label>
+      <label><input type="radio" name="mode" value="time"><span>Timer</span></label>
+    </div>
+
+    <div class="set-field">
+      <label for="set-sets">Sets</label>
+      <button type="button" data-step="-1" aria-label="Fewer sets">−</button>
+      <input id="set-sets" name="sets" type="number" inputmode="numeric" min="1" max="20" value="3">
+      <button type="button" data-step="1" aria-label="More sets">+</button>
+    </div>
+    <div class="set-field" data-mode="reps">
+      <label for="set-reps">Reps</label>
+      <button type="button" data-step="-1" aria-label="Fewer reps">−</button>
+      <input id="set-reps" name="reps" type="number" inputmode="numeric" min="1" max="1000" value="12">
+      <button type="button" data-step="1" aria-label="More reps">+</button>
+    </div>
+    <div class="set-field" data-mode="reps">
+      <label for="set-kg">Kg <small>0 = no weight</small></label>
+      <button type="button" data-step="-1" aria-label="Less weight">−</button>
+      <input id="set-kg" name="kg" type="number" inputmode="decimal" step="any" min="0" max="1000" value="0">
+      <button type="button" data-step="1" aria-label="More weight">+</button>
+    </div>
+    <div class="set-field" data-mode="time" hidden>
+      <label for="set-min">Minutes</label>
+      <button type="button" data-step="-1" aria-label="Fewer minutes">−</button>
+      <input id="set-min" name="min" type="number" inputmode="numeric" min="0" max="180" value="0">
+      <button type="button" data-step="1" aria-label="More minutes">+</button>
+    </div>
+    <div class="set-field" data-mode="time" hidden>
+      <label for="set-sec">Seconds</label>
+      <button type="button" data-step="-5" aria-label="Fewer seconds">−</button>
+      <input id="set-sec" name="sec" type="number" inputmode="numeric" min="0" max="59" value="30">
+      <button type="button" data-step="5" aria-label="More seconds">+</button>
+    </div>
+
+    <div id="set-form-where" hidden>
+      <label class="set-form-label" for="set-workout">Workout</label>
+      <select id="set-workout" name="workout"></select>
+      <div id="set-form-new" hidden>
+        <input name="workoutName" maxlength="120" placeholder="Name, like Leg Day" aria-label="Workout name">
+        <div class="set-form-days" role="group" aria-label="Days">
+          {% for d in days %}<label><input type="checkbox" name="day" value="{{ d }}"><span>{{ d }}</span></label>{% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <p id="set-form-error" class="set-form-error" role="alert"></p>
+    <button type="submit" class="btn-primary-min set-form-submit">Add to workout</button>
+    <button type="button" class="set-form-cancel" data-close>Cancel</button>
+  </form>
+</div>

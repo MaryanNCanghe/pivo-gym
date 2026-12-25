@@ -1,19 +1,25 @@
 """Group chats in the Community, found by #tag. Only members can read and write."""
+import base64
+import io
 import json
 import re
 import unicodedata
 
 from django.contrib.auth.decorators import login_required
+from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
-from django.views.decorators.http import require_POST
+from django.urls import reverse
+from django.views.decorators.http import require_GET, require_POST
+from PIL import Image
 
-from .models import ChatGroup, GroupMember, GroupMessage
+from .models import ChatGroup, GroupMember, GroupMessage, StoredFile
 
 MAX_GROUPS = 20       # opened by one user
 MAX_TEXT = 1000
+MAX_IMAGE = 1_600_000    # bytes; the page makes pictures smaller before sending them
 PAGE = 50
 LISTED = 100
 
@@ -46,11 +52,41 @@ def _group_json(group, user, joined, unread=0):
     }
 
 
+def _read_image(value):
+    """A picture sent as base64, as (file, width, height); anything else raises ValueError."""
+    try:
+        data = base64.b64decode(str(value), validate=True)
+        if len(data) > MAX_IMAGE:
+            raise ValueError
+        with Image.open(io.BytesIO(data), formats=["JPEG"]) as picture:
+            width, height = picture.size
+            picture.verify()
+        if max(width, height) > 4000:
+            raise ValueError
+    except Exception:
+        raise ValueError("That picture can't be sent. Please try another one.")
+    file = ContentFile(data, name="photo.jpg")
+    file.content_type = "image/jpeg"
+    return file, width, height
+
+
+def _image_json(message):
+    # Not the public file address: only members of the group may see the picture
+    return {"url": reverse("group_message_image", args=[message.pk]),
+            "width": message.image_width, "height": message.image_height} if message.image else None
+
+
 def _message_json(message, user, group):
     author = message.user
     profile = getattr(author, "profile", None)
     return {
         "id": message.pk, "text": message.text, "at": message.created_at.isoformat(),
+        "image": _image_json(message),
+        "reply_to": message.reply_to and {
+            "id": message.reply_to.pk, "username": message.reply_to.user.username,
+            "mine": message.reply_to.user_id == user.pk,
+            "text": message.reply_to.text[:120], "image": _image_json(message.reply_to),
+        },
         "user": {"username": author.username, "initials": author.username[0].upper(),
                  "avatar": profile.avatar.url if profile and profile.avatar else None},
         "mine": author.pk == user.pk,
@@ -131,13 +167,22 @@ def messages(request, pk):
     group = member.group
 
     if request.method == "POST":
-        text = str(_body(request).get("text") or "").strip()
-        if not text or len(text) > MAX_TEXT:
+        data = _body(request)
+        text = str(data.get("text") or "").strip()
+        if len(text) > MAX_TEXT or not (text or data.get("image")):
             return _error(f"Write a message of up to {MAX_TEXT} characters.")
-        message = GroupMessage.objects.create(group=group, user=request.user, text=text)
+        message = GroupMessage(group=group, user=request.user, text=text)
+        if data.get("image"):
+            try:
+                message.image, message.image_width, message.image_height = _read_image(data["image"])
+            except ValueError as e:
+                return _error(str(e))
+        if isinstance(data.get("reply_to"), int):   # none if it was deleted meanwhile
+            message.reply_to = group.messages.select_related("user").filter(pk=data["reply_to"]).first()
+        message.save()
         return JsonResponse({"message": _message_json(message, request.user, group)})
 
-    found = group.messages.select_related("user__profile")
+    found = group.messages.select_related("user__profile", "reply_to__user")
     after, before = _id_param(request, "after"), _id_param(request, "before")
     if after:
         page = list(found.filter(id__gt=after)[:PAGE])
@@ -161,3 +206,13 @@ def delete_message(request, pk):
         return _error("You can't delete this message.", 403)
     message.delete()
     return JsonResponse({"ok": True})
+
+
+@login_required
+@require_GET
+def message_image(request, pk):
+    message = get_object_or_404(GroupMessage, pk=pk, group__members__user=request.user)
+    file = get_object_or_404(StoredFile, name=message.image.name)
+    response = HttpResponse(base64.b64decode(file.data), content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=86400"
+    return response

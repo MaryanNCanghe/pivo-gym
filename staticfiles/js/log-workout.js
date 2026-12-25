@@ -22,8 +22,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="workout-top">
 
           <div class="workout-info">
-            <h4>${w.name}</h4>
-            <span>Days: ${w.days.join(", ")}</span>
+            <h4>${esc(w.name)}</h4>
+            <span>Days: ${esc(w.days.join(", "))}</span>
           </div>
 
           <div class="workout-actions">
@@ -82,12 +82,12 @@ async function toggleWorkout(id, btn) {
         ${data.exercises.map(ex => `
           <div class="exercise-row">
 
-            <strong>${ex.name}</strong>
+            <strong>${esc(ex.name)}</strong>
 
             <div class="exercise-sets-view">
               ${(ex.sets || []).map(s => `
                 <span class="set-pill">
-                  ${s.reps} reps • ${s.weight_value}kg
+                  ${esc(setText(s))}
                 </span>
               `).join("")}
             </div>

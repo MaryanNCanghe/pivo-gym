@@ -11,7 +11,7 @@ from django.db.models import Q, Sum
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.http import (
     HttpRequest, HttpResponse, JsonResponse, HttpResponseBadRequest
 )
@@ -642,26 +642,73 @@ def log_workout(request):
     return render(request, "fitness/log-workout.html")
 
 
+WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
 @login_required
 def add_workout(request):
-    days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    return render(request, "fitness/add-workout.html", {
-        "days": days
-    })
+    return render(request, "fitness/add-workout.html", {"days": WEEK_DAYS})
 
 
 @login_required
 def exercise_list(request):
-    body_parts = [
-        "back", "cardio", "chest", "lower arms", "lower legs",
-        "neck", "shoulders", "upper arms", "upper legs", "waist",
-    ]
-    return render(request, "fitness/exercise-list.html", {"body_parts": body_parts})
+    return render(request, "fitness/exercise-list.html", {"days": WEEK_DAYS})
 
 @login_required
 def add_exercise(request):
     # Exercises are added from the workout builder
     return redirect("add_workout")
+
+def _set_number(value, maximum):
+    try:
+        return _number(value, maximum=maximum)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _save_exercise(workout, ex):
+    """Add an exercise and its sets to a workout. A timed set has minutes in place of reps."""
+    saved = WorkoutExercise.objects.create(
+        workout=workout,
+        api_id=ex.get("api_id") or ex.get("id") or "",
+        name=(ex.get("name") or "Exercise")[:120],
+        category=ex.get("category") or "",
+        target=ex.get("target") or "",
+        equipment=ex.get("equipment") or "",
+        media_url=ex.get("media_url") or "",
+    )
+    for s in ex.get("sets") or []:
+        ExerciseSet.objects.create(
+            exercise=saved,
+            reps=int(_set_number(s.get("reps"), 1000)),
+            minutes=_set_number(s.get("minutes"), 600),
+            weight_value=_set_number(s.get("weight_value"), 1000),
+            weight_unit=str(s.get("weight_unit") or "kg")[:5],
+        )
+
+
+def _sets(exercise):
+    return [{"reps": s.reps, "minutes": s.minutes, "weight_value": s.weight_value, "weight_unit": s.weight_unit}
+            for s in sorted(exercise.sets.all(), key=lambda s: s.id)]
+
+
+@require_POST
+@login_required
+def api_add_to_workout(request, id):
+    """Add one exercise from the library to a workout that already exists."""
+    try:
+        ex = _json_object(request)
+    except ValueError:
+        return HttpResponseBadRequest("Invalid JSON")
+    with transaction.atomic():
+        # The lock keeps a double tap from adding it twice
+        workout = Workout.objects.select_for_update().filter(id=id, user=request.user).first()
+        if not workout or not ex.get("name"):
+            return HttpResponseBadRequest("Not found")
+        if not workout.exercises.filter(name=ex["name"]).exists():
+            _save_exercise(workout, ex)
+    return JsonResponse({"ok": True, "id": workout.id})
+
 
 @require_POST
 @login_required
@@ -677,30 +724,10 @@ def api_save_workout(request):
 
     name = name or "Draft workout"
 
-    workout = Workout.objects.create(
-        user=request.user,
-        name=name,
-        days=days
-    )
-
-    for ex in exercises:
-        wex = WorkoutExercise.objects.create(
-            workout=workout,
-            api_id=ex.get("api_id") or ex.get("id") or "",
-            name=(ex.get("name") or "Exercise")[:120],
-            category=ex.get("category", ""),
-            target=ex.get("target", ""),
-            equipment=ex.get("equipment", ""),
-            media_url=ex.get("media_url") or (ex.get("media") or {}).get("url", ""),
-        )
-        for s in ex.get("sets", []):
-            ExerciseSet.objects.create(
-                exercise=wex,
-                reps=int(s.get("reps") or 0),
-                minutes=s.get("minutes") or 0,
-                weight_value=s.get("weight_value") or (s.get("weight") or {}).get("value") or 0,
-                weight_unit=s.get("weight_unit") or (s.get("weight") or {}).get("unit") or "kg",
-            )
+    with transaction.atomic():
+        workout = Workout.objects.create(user=request.user, name=name[:120], days=days)
+        for ex in exercises:
+            _save_exercise(workout, ex)
 
     return JsonResponse({
         "ok": True,
@@ -710,15 +737,17 @@ def api_save_workout(request):
 @login_required
 @require_GET
 def api_list_workouts(request):
-    workouts = Workout.objects.filter(user=request.user).order_by("-created_at")
+    workouts = Workout.objects.filter(user=request.user).order_by("-created_at").prefetch_related("exercises__sets")
     data = []
     for w in workouts:
+        exercises = sorted(w.exercises.all(), key=lambda ex: ex.id)
         data.append({
             "id": w.id,
             "name": w.name,
             "days": w.days,
             "created_at": w.created_at.isoformat(),
-            "exercise_count": w.exercises.count(),
+            "exercise_count": len(exercises),
+            "exercises": [{"name": ex.name, "sets": _sets(ex)} for ex in exercises],
         })
     return JsonResponse({"workouts": data})
 
@@ -730,9 +759,10 @@ def api_get_workout(request, id):
     except Workout.DoesNotExist:
         return HttpResponseBadRequest("Not found")
 
-    animations = openreps.animations_by_name([ex.name for ex in w.exercises.all()])
+    exercises = w.exercises.order_by("id").prefetch_related("sets")
+    animations = openreps.animations_by_name([ex.name for ex in exercises])
     exs = []
-    for ex in w.exercises.all():
+    for ex in exercises:
         exs.append({
             "id": ex.id,
             "api_id": ex.api_id,
@@ -741,15 +771,7 @@ def api_get_workout(request, id):
             "target": ex.target,
             "equipment": ex.equipment,
             "media_url": animations.get(ex.name, ""),   # saved links may be the old photos
-            "sets": [
-                {
-                    "reps": s.reps,
-                    "minutes": s.minutes,
-                    "weight_value": s.weight_value,
-                    "weight_unit": s.weight_unit
-                }
-                for s in ex.sets.all()
-            ]
+            "sets": _sets(ex),
         })
 
     return JsonResponse({
@@ -861,30 +883,13 @@ def api_update_workout(request, id):
     if not name:
         return HttpResponseBadRequest("Missing name")
 
-    w.name = name
-    w.days = days
-    w.save()
-
-    w.exercises.all().delete()
-
-    for ex in exercises:
-        wex = WorkoutExercise.objects.create(
-            workout=w,
-            api_id=ex.get("api_id") or ex.get("id") or "",
-            name=(ex.get("name") or "Exercise")[:120],
-            category=ex.get("category", ""),
-            target=ex.get("target", ""),
-            equipment=ex.get("equipment", ""),
-            media_url=ex.get("media_url") or (ex.get("media") or {}).get("url", ""),
-        )
-        for s in ex.get("sets", []):
-            ExerciseSet.objects.create(
-                exercise=wex,
-                reps=int(s.get("reps") or 0),
-                minutes=s.get("minutes") or 0,
-                weight_value=s.get("weight_value") or (s.get("weight") or {}).get("value", 0),
-                weight_unit=s.get("weight_unit") or (s.get("weight") or {}).get("unit", "kg"),
-            )
+    with transaction.atomic():
+        w.name = name[:120]
+        w.days = days
+        w.save()
+        w.exercises.all().delete()
+        for ex in exercises:
+            _save_exercise(w, ex)
 
     return JsonResponse({"ok": True, "id": w.id})
 
@@ -922,6 +927,8 @@ def search_exercises(request):
         qs = qs.filter(equipment="")
     elif equipment:
         qs = qs.filter(equipment__icontains=equipment)
+    if request.GET.get("added"):
+        qs = qs.filter(name__in=WorkoutExercise.objects.filter(workout__user=request.user).values("name"))
 
     total = qs.count()
     qs = qs.order_by('name', 'id')[start:start + limit]
@@ -936,6 +943,7 @@ def search_exercises(request):
             "target": ex.target,
             "instructions": ex.instructions,
             "level": ex.level,
+            "timed": ex.force == "static",   # a hold, like a plank
             **openreps.media(ex.external_id),
         })
 

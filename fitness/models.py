@@ -447,7 +447,11 @@ class GroupMember(models.Model):
 class GroupMessage(models.Model):
     group = models.ForeignKey(ChatGroup, on_delete=models.CASCADE, related_name="messages")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="group_messages")
-    text = models.TextField(max_length=1000)
+    text = models.TextField(max_length=1000, blank=True)   # may be empty when there is a picture
+    image = models.FileField(upload_to="groups/", blank=True)
+    image_width = models.PositiveSmallIntegerField(default=0)
+    image_height = models.PositiveSmallIntegerField(default=0)
+    reply_to = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="replies")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

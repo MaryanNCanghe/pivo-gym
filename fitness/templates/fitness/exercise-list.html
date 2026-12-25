@@ -5,6 +5,8 @@
 
 {% block head %}
 <link rel="stylesheet" href="{% static 'css/exercise-list.css' %}">
+<link rel="stylesheet" href="{% static 'css/workout-sets.css' %}">
+<script src="{% static 'js/workout-sets.js' %}" defer></script>
 <script src="{% static 'js/exercise-list.js' %}" defer></script>
 {% endblock %}
 
@@ -16,6 +18,16 @@
 <header class="page-header">
   <a href="/workouts/" class="back-link">← Back</a>
 </header>
+
+  <a href="{% url 'log_workout' %}" class="log-strip">
+    <span><strong>My workouts</strong><small>Everything you added is here</small></span>
+    <span aria-hidden="true">→</span>
+  </a>
+
+  <div class="list-tabs">
+    <button type="button" class="active" data-added="" aria-pressed="true">All exercises</button>
+    <button type="button" data-added="1" aria-pressed="false">✓ Added</button>
+  </div>
 
   <form id="exercise-search-form" class="search-row">
 
@@ -76,5 +88,7 @@
   <div id="exercise-full"></div>
 
 </div>
+
+{% include "fitness/_set-form.html" %}
 
 {% endblock %}

@@ -32,6 +32,11 @@ html, body {
   line-height: 1.6;
 }
 
+/* Safari paints buttons without a colour of their own blue, and browsers use blue for focus.
+   :where() keeps this weaker than any class. */
+:where(button, input, select, textarea) { accent-color: var(--olive); color: inherit; }
+:where(a, button, input, select, textarea):focus-visible { outline: 2px solid var(--olive); }
+
 /* ===== Links ===== */
 a {
   color: var(--olive);

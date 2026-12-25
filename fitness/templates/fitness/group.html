@@ -27,12 +27,31 @@
   <div id="groupMessages" class="group-messages" role="log" aria-label="Messages"></div>
   <p id="groupEmpty" class="group-empty" hidden>No messages yet. Say hi! 👋</p>
   <form id="groupForm" class="group-form">
-    <textarea id="groupText" rows="1" maxlength="1000" placeholder="Message #{{ group.tag }}" aria-label="Message" required></textarea>
+    <div id="groupReply" class="group-replying" hidden>
+      <div id="groupReplyTo"></div>
+      <button type="button" id="groupReplyClose" class="group-x" aria-label="Don't reply">✕</button>
+    </div>
+    <div id="groupPhoto" class="group-photo" hidden>
+      <img id="groupPhotoImg" alt="Photo to send">
+      <button type="button" id="groupPhotoClose" class="group-x" aria-label="Remove photo">✕</button>
+    </div>
+    <input type="file" id="groupFile" accept="image/*" hidden>
+    <button type="button" id="groupPick" class="group-pick" aria-label="Add a photo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+    </button>
+    <textarea id="groupText" rows="1" maxlength="1000" placeholder="Message #{{ group.tag }}" aria-label="Message"></textarea>
     <button type="submit" aria-label="Send">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
     </button>
     <small id="groupError" role="alert"></small>
   </form>
+  <dialog id="groupViewer" class="group-viewer" aria-label="Photo">
+    <img id="groupViewerImg" alt="">
+    <div>
+      <button type="button" id="groupViewerReply">Reply</button>
+      <button type="button" id="groupViewerClose">Close</button>
+    </div>
+  </dialog>
   {% else %}
   <div class="group-empty">
     <p>Join to read and write messages.</p>

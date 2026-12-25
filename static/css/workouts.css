@@ -710,7 +710,7 @@
 
   margin-top: 10px;
 
-  background: #9c27b0;
+  background: var(--olive);
   color: #fff;
 
   border-radius: 10px;
@@ -725,7 +725,7 @@
 }
 
 .add-set-btn:hover {
-  background: #7b1fa2;
+  background: var(--fern);
 }
 
 /* =========================
@@ -851,8 +851,8 @@
 
 .btn-view {
   border: none;
-  background: rgba(156, 39, 176, 0.1);
-  color: #9c27b0;
+  background: var(--oat);
+  color: var(--olive);
   padding: 6px 10px;
   border-radius: 8px;
   cursor: pointer;
@@ -860,7 +860,7 @@
 }
 
 .btn-view:hover {
-  background: rgba(156, 39, 176, 0.2);
+  background: var(--dusk);
 }
 
 /* =========================
@@ -1229,3 +1229,31 @@
   .goal-ring { flex-basis: 108px; height: 108px; }
   .goal-main { gap: 1rem; }
 }
+
+.ex-result-text { flex: 1; min-width: 0; }
+.ex-result-text .ex-result-name { display: block; }
+.ex-empty { color: var(--muted); font-size: .9rem; }
+.ex-result-item { flex-wrap: wrap; }
+.ex-result-form { flex-basis: 100%; }
+.ex-result-form:empty { display: none; }
+.exercise-item .added-note { color: #b0126a; }
+.exercise-header { gap: .5rem; }
+.exercise-header .exercise-actions { align-items: center; margin-top: 0; }
+.exercise-header .exercise-actions button:not(.remove-ex-btn) { color: #b0126a; min-height: 40px; padding: 0 .5rem; }
+.remove-ex-btn:hover { color: #c53030; }
+
+/* The way to the workout log: one big link */
+.log-banner {
+  background: linear-gradient(100deg, rgba(194, 24, 91, .94) 25%, rgba(233, 30, 140, .55)), var(--photo) center / cover;
+  box-shadow: 0 12px 30px rgba(233, 30, 140, .35);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 210px;
+}
+.log-banner:hover { color: #fff; }
+.log-banner h3 { font-size: 1.7rem; font-weight: 800; margin: 0 0 .25rem; }
+.log-banner p { font-weight: 500; margin: 0 0 1.1rem; }
+.log-banner-button { background: #fff; border-radius: 999px; color: #c2185b; font-size: 1.05rem; font-weight: 800; padding: .8rem 1.4rem; }

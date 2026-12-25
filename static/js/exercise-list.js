@@ -5,9 +5,10 @@ let exercises = [];   // everything on the page so far
 let filters = new URLSearchParams();
 let page = 0;
 let request = 0;      // a newer search makes older answers useless
+let onlyAdded = "";
+let workouts = [];    // the user's workouts, to show where an exercise was added
+let loaded = null;    // the first load of the workouts
 
-const byId = id => document.getElementById(id);
-const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const tags = (values, cls = "") => [...new Set(values.filter(Boolean))]
   .map(v => `<span${cls && ` class="${cls}"`}>${esc(v)}</span>`).join("");
 
@@ -23,7 +24,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const results = byId("exercise-results");
   results.addEventListener("click", e => {
     const card = e.target.closest(".exercise-card");
-    if (card) openExercise(exercises[card.dataset.index]);
+    if (!card || e.target.closest("#set-form")) return;
+    const ex = exercises[card.dataset.index];
+    if (e.target.closest(".card-add")) addToWorkout(ex, card.querySelector(".card-form"));
+    else openExercise(ex);
   });
   // No photo is better than a broken one. "error" does not bubble, so catch it on the way down
   results.addEventListener("error", e => e.target.closest(".exercise-media")?.remove(), true);
@@ -32,10 +36,64 @@ document.addEventListener("DOMContentLoaded", () => {
   byId("exercise-modal").addEventListener("click", e => {
     if (e.target === e.currentTarget) closeModal();
   });
+  byId("exercise-full").addEventListener("click", e => {
+    if (e.target.closest(".modal-add")) addToWorkout(openedExercise, byId("modal-form"));
+  });
+
+  document.querySelectorAll(".list-tabs button").forEach((tab, i, tabs) => tab.addEventListener("click", () => {
+    onlyAdded = tab.dataset.added;
+    tabs.forEach(t => {
+      t.classList.toggle("active", t === tab);
+      t.setAttribute("aria-pressed", t === tab);
+    });
+    startList();
+  }));
+
+  loaded = loadWorkouts().catch(() => {});
   startList();
 });
 
+// Coming back with the browser's Back button: the workouts may have changed
+window.addEventListener("pageshow", e => { if (e.persisted) loadWorkouts().catch(() => {}); });
+
+async function loadWorkouts() {
+  const res = await fetch("/api/workouts/list/", { cache: "no-store" });
+  if (!res.ok) throw new Error(res.status);
+  workouts = (await res.json()).workouts;
+  showAdded();
+}
+
+// [{workout, sets}] for every workout that has this exercise
+const addedTo = ex => workouts.flatMap(w => w.exercises.filter(e => e.name === ex.name).map(e => ({ workout: w, sets: e.sets })));
+
+const addedNotes = ex => addedTo(ex).map(({ workout, sets }) =>
+  `<span class="added-note">✓ Added to ${esc(workout.name)}${sets.length ? ` · ${esc(setsText(sets))}` : ""}</span>`).join("");
+
+function showAdded() {
+  document.querySelectorAll(".exercise-card").forEach(card => {
+    card.querySelector(".card-added").innerHTML = addedNotes(exercises[card.dataset.index]);
+  });
+  const inModal = byId("modal-added");
+  if (inModal) inModal.innerHTML = modalAdded(openedExercise);
+}
+
+async function addToWorkout(ex, place) {
+  await loaded;
+  askSets(place, ex, async (sets, workout) => {
+    const exercise = {
+      api_id: ex.id, name: ex.name, category: ex.category, target: ex.target,
+      equipment: ex.equipment, media_url: ex.animation, sets,
+    };
+    const saved = workout.id
+      ? await jsonPost(`/api/workouts/add/${workout.id}/`, exercise)
+      : await jsonPost("/api/workouts/save/", { ...workout, exercises: [exercise] });
+    localStorage.setItem("lastWorkout", saved.id);
+    await loadWorkouts().catch(() => {});   // it is saved, even if this fails
+  }, workouts);
+}
+
 function startList() {
+  closeSets();
   exercises = [];
   page = 0;
   byId("exercise-count").textContent = "";
@@ -51,6 +109,7 @@ async function loadPage() {
   more.disabled = true;
   try {
     const params = new URLSearchParams(filters);
+    if (onlyAdded) params.set("added", 1);
     params.set("limit", PAGE_SIZE);
     params.set("page", page + 1);
     const res = await fetch(`${SEARCH_URL}?${params}`);
@@ -61,7 +120,9 @@ async function loadPage() {
     if (!page) {
       results.innerHTML = data.items.length ? '<div class="exercise-grid"></div>'
         : `<p class="text-muted-pivo">${data.seeded === false
-            ? "Exercise library is loading. Check back in a minute." : "No exercises found."}</p>`;
+            ? "Exercise library is loading. Check back in a minute."
+            : onlyAdded && ![...filters.values()].some(Boolean) ? "Nothing added yet. Tap “Add” on an exercise to start."
+            : "No exercises found."}</p>`;
     }
     page++;
     const first = exercises.length;
@@ -88,11 +149,23 @@ function cardHTML(ex, index) {
       <div class="card-body">
         <h6>${esc(ex.name)}</h6>
         <div class="exercise-tags">${tags([ex.target || ex.category, ex.equipment])}</div>
+        <button type="button" class="card-add" aria-label="Add ${esc(ex.name)} to a workout">+ Add</button>
+        <div class="card-form"></div>
+        <div class="card-added">${addedNotes(ex)}</div>
       </div>
     </div>`;
 }
 
+let openedExercise = null;
+
+const modalAdded = ex => addedTo(ex).map(({ workout, sets }) => `
+  <div class="modal-added-row">
+    <span class="added-note">✓ Added to ${esc(workout.name)}${sets.length ? `<br>${esc(setsText(sets))}` : ""}</span>
+    <a href="/add-workout/?id=${workout.id}">Edit</a>
+  </div>`).join("");
+
 function openExercise(ex) {
+  openedExercise = ex;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const src = still ? ex.still : ex.animation;
   const steps = ex.instructions || [];
@@ -104,6 +177,9 @@ function openExercise(ex) {
       ${still ? "" : '<div class="ex-demo-label">3D Demo</div>'}
       <div class="ex-demo-media"><img src="${esc(src)}" class="ex-modal-media" loading="lazy" alt="How to do ${esc(ex.name)}"></div>
     </div>` : ""}
+    <div id="modal-added">${modalAdded(ex)}</div>
+    <button type="button" class="btn-primary-min modal-add">+ Add to workout</button>
+    <div id="modal-form"></div>
     ${steps.length ? `<div class="ex-steps-label">How to do it</div>
       <ol class="ex-steps-list">${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}`;
   const demo = byId("exercise-demo");
@@ -112,6 +188,7 @@ function openExercise(ex) {
 }
 
 function closeModal() {
+  if (byId("modal-form")?.contains(byId("set-form"))) closeSets();
   byId("exercise-modal").classList.add("hidden");
   byId("exercise-full").innerHTML = "";   // stops the animation
 }

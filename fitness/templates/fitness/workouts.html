@@ -19,15 +19,11 @@
 
 <div class="cards-grid">
 
-<section class="section photo-banner" style="--photo:url('https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=800')">
-      <h3 class="h5">Workouts</h3>
-      <p class="mb-3">Plan, log and review your sessions.</p>
-      <div class="btn-row">
-        <a href="{% url 'log_workout' %}">
-          <button class="btn btn-secondary" id="quick-log-2">Go to log</button>
-        </a>
-      </div>
-    </section>
+<a href="{% url 'log_workout' %}" class="section log-banner" style="--photo:url('https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=800')">
+      <h3>Log workout</h3>
+      <p>Open, follow and edit your saved workouts.</p>
+      <span class="log-banner-button">Open my workouts <span aria-hidden="true">→</span></span>
+    </a>
 
   <section class="section goal-card">
     <div class="goal-head">

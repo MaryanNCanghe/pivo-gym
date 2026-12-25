@@ -1,3 +1,5 @@
+import base64
+import io
 import json
 from datetime import date, timedelta
 
@@ -8,12 +10,13 @@ from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
+from PIL import Image
 
 from . import foods, openreps
 from .cycle import analyse, usable_lengths
 from .models import (
     WorkoutSession, ChatGroup, GroupMessage, Challenge, Comment, CustomExercise, CycleDay, DailySummary, MealEntry, Notification, Post,
-    Profile, Recipe, Reminder, Workout,
+    Profile, Recipe, Reminder, StoredFile, Workout,
 )
 
 
@@ -329,6 +332,22 @@ class WorkoutTests(PivoTestCase):
         self.assertEqual({ex["name"]: ex["media_url"] for ex in got}, {
             "Barbell Hip Thrust": openreps.media("Barbell_Hip_Thrust")["animation"], "Zottman Curl": ""})
 
+    def test_add_to_workout_from_the_library(self):
+        call_command("seed_exercises", verbosity=0)
+        added = lambda: [ex["name"] for ex in self.client.get("/api/exercises/search/?added=1").json()["items"]]
+        self.assertEqual(added(), [])
+        w = Workout.objects.create(user=self.user, name="Core", days=["Mon"])
+        plank = {"name": "Plank", "sets": [{"minutes": 0.5}] * 3}
+        for _ in range(2):   # a double tap adds it once
+            self.assertEqual(self.post_json(f"/api/workouts/add/{w.id}/", plank).status_code, 200)
+        self.assertEqual(added(), ["Plank"])
+        listed = self.client.get("/api/workouts/list/").json()["workouts"][0]["exercises"]
+        self.assertEqual([(ex["name"], [s["minutes"] for s in ex["sets"]]) for ex in listed], [("Plank", [0.5] * 3)])
+
+        theirs = Workout.objects.create(user=User.objects.create_user("other"), name="Theirs")
+        self.assertEqual(self.post_json(f"/api/workouts/add/{theirs.id}/", plank).status_code, 400)
+        self.assertEqual(theirs.exercises.count(), 0)
+
     def test_exercise_animations_are_female_and_not_cached(self):
         call_command("seed_exercises", verbosity=0)
         known = set(CustomExercise.objects.values_list("external_id", flat=True))
@@ -413,6 +432,35 @@ class GroupChatTests(PivoTestCase):
         self.assertEqual([m["text"] for m in new], ["Hi!"])
         self.assertEqual(self.listed()[0]["unread"], 0)
         self.assertEqual(self.client.post(f"/api/groups/messages/{mine['id']}/delete/").status_code, 200)   # opened the group
+
+    def test_pictures_and_replies(self):
+        send = lambda **data: self.post_json(f"{self.url}/messages/", data)
+        buffer = io.BytesIO()
+        Image.new("RGB", (40, 30), "pink").save(buffer, "JPEG")
+        jpeg = base64.b64encode(buffer.getvalue()).decode()
+        sent = send(image=jpeg).json()["message"]
+        self.assertEqual((sent["text"], sent["image"]["width"], sent["image"]["height"]), ("", 40, 30))
+        self.assertEqual(self.client.get(sent["image"]["url"]).content, buffer.getvalue())
+        for bad in ("x", base64.b64encode(b"<svg onload=alert(1)>").decode(), {"a": 1}):
+            self.assertEqual(send(image=bad).status_code, 400)
+
+        self.client.force_login(self.ann)
+        self.assertEqual(self.client.get(sent["image"]["url"]).status_code, 404)   # members only
+        self.post_json(f"{self.url}/join/", {"join": True})
+        self.assertEqual(self.client.get(sent["image"]["url"]).status_code, 200)
+        reply = send(text="So nice!", reply_to=sent["id"]).json()["message"]["reply_to"]
+        self.assertEqual((reply["id"], reply["username"], reply["image"]), (sent["id"], "kiki", sent["image"]))
+        elsewhere = GroupMessage.objects.create(
+            group=ChatGroup.objects.create(tag="secret"), user=self.user, text="private")
+        self.assertIsNone(send(text="Hm", reply_to=elsewhere.pk).json()["message"]["reply_to"])
+
+        self.client.force_login(self.user)
+        self.client.post(f"/api/groups/messages/{sent['id']}/delete/")
+        self.assertEqual(StoredFile.objects.count(), 0)
+        self.assertIsNone(self.client.get(f"{self.url}/messages/").json()["messages"][0]["reply_to"])
+        send(image=jpeg)
+        self.client.post(f"{self.url}/delete/")   # takes its pictures with it
+        self.assertEqual(StoredFile.objects.count(), 0)
 
     def test_leave_and_delete(self):
         self.client.force_login(self.ann)

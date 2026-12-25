@@ -31,6 +31,27 @@ async function jsonPost(url, body) {
   return resp.json();
 }
 
+// Phone photos are too large to upload as they are. Gives a JPEG data URL, without the place it was taken
+async function shrinkPhoto(file, size = 1024, quality = 0.85) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";   // see-through pictures would turn black
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", quality);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 // What is left to eat today: burned calories come off the food. Used on Home and Meals
 function showCaloriesLeft({ goal, summary, burned }) {
   const eaten = summary.calories || 0;

@@ -5,6 +5,8 @@
 
 {% block head %}
 <link rel="stylesheet" href="{% static 'css/workouts.css' %}">
+<link rel="stylesheet" href="{% static 'css/workout-sets.css' %}">
+<script src="{% static 'js/workout-sets.js' %}" defer></script>
 <script src="{% static 'js/add-workout.js' %}" defer></script>
 {% endblock %}
 
@@ -40,6 +42,12 @@
 
     <hr>
 
+    <div id="workout-exercises" hidden>
+      <h5>In this workout</h5>
+      <ul id="selected-exercises"></ul>
+      <hr>
+    </div>
+
     <h5>Add exercises</h5>
 
     <input
@@ -48,12 +56,6 @@
     >
 
     <div id="exercise-results"></div>
-
-    <hr>
-
-    <h5>Workout exercises</h5>
-
-    <ul id="selected-exercises"></ul>
 
     <button
       class="btn-primary-min"
@@ -83,5 +85,7 @@
   </div>
 
 </div>
+
+{% include "fitness/_set-form.html" %}
 
 {% endblock %}
