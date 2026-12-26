@@ -15,8 +15,8 @@ from PIL import Image
 from . import foods, openreps
 from .cycle import analyse, usable_lengths
 from .models import (
-    WorkoutSession, ChatGroup, GroupMessage, Challenge, Comment, CustomExercise, CycleDay, DailySummary, MealEntry, Notification, Post,
-    Profile, Recipe, Reminder, StoredFile, Workout,
+    WorkoutSession, ChatGroup, GroupMessage, Challenge, Comment, CustomExercise, CycleDay, DailySummary, Fast, MealEntry, Notification, Post,
+    Profile, PushSubscription, Recipe, Reminder, StoredFile, Workout,
 )
 
 
@@ -714,6 +714,71 @@ class ReminderTests(PivoTestCase):
         with patch("pywebpush.requests.post", return_value=Mock(status_code=410, text="", reason="Gone")):
             self.post_json("/api/reminders/subscribe/", sub)
         self.assertFalse(self.user.push_subscriptions.exists())
+
+
+class FastingTests(PivoTestCase):
+    def setUp(self):
+        super().setUp()
+        from . import reminders
+        reminders._quiet_until = None
+        self.now = timezone.now()
+
+    def ago(self, hours):
+        return (self.now - timedelta(hours=hours)).isoformat()
+
+    def do(self, action, status=200, **data):
+        res = self.post_json(f"/api/fasting/{action}/", data)
+        self.assertEqual(res.status_code, status, res.content)
+        return res.json()
+
+    def test_start_edit_end(self):
+        self.assertIsNone(self.client.get("/api/fasting/").json()["running"])
+        self.do("end", 400)
+        self.assertEqual(self.do("start", goal=16, start=self.ago(3))["running"]["goal"], 16)
+        self.do("start", 409, goal=12)
+        state = self.do("edit", start=self.ago(15), goal=14)
+        self.assertEqual(state["running"], {"start": self.ago(15), "goal": 14})
+        self.do("edit", 400, goal=40)
+        self.do("edit", 400, start=self.ago(-1))
+        self.do("edit", 400, start="yesterday")
+        self.do("end", 400, end=self.ago(16))
+        state = self.do("end", end=self.ago(0.5))
+        self.assertEqual((state["running"], state["last"]["reached"], state["average"], state["count"]), (None, True, 14.5, 1))
+        self.do("start", 400, start=self.ago(1))   # inside the fast before
+        self.assertEqual(self.do("delete", id=state["last"]["id"])["count"], 0)
+
+    def test_a_slip_is_not_kept(self):
+        self.do("start", goal=12)
+        self.assertEqual(self.do("end")["count"], 0)
+
+    def test_streak(self):
+        for days_ago, hours in [(0, 14), (1, 15), (2, 9), (3, 16)]:
+            end = self.now - timedelta(days=days_ago)
+            Fast.objects.create(user=self.user, start=end - timedelta(hours=hours), end=end, goal_hours=14)
+        state = self.client.get("/api/fasting/").json()
+        self.assertEqual(state["streak"], 2)
+        self.assertEqual([(d["hours"], d["reached"]) for d in state["week"][-4:]],
+                         [(16, True), (9, False), (15, True), (14, True)])
+
+    def test_private_and_not_for_everyone(self):
+        theirs = Fast.objects.create(user=User.objects.create_user("other"), start=self.now - timedelta(hours=20), end=self.now)
+        self.assertEqual(self.do("delete", id=theirs.pk)["count"], 0)
+        self.assertTrue(Fast.objects.filter(pk=theirs.pk).exists())
+        for change in ({"age": 17}, {"age": 30, "weight": 45}):
+            Profile.objects.filter(user=self.user).update(**change)
+            self.assertTrue(self.client.get("/api/fasting/").json()["blocked"])
+            self.do("start", 400, goal=12)
+
+    def test_goal_is_announced_once(self):
+        PushSubscription.objects.create(user=self.user, endpoint="https://web.push.apple.com/x", p256dh="k", auth="a")
+        Fast.objects.create(user=self.user, start=self.now - timedelta(hours=12, minutes=1), goal_hours=12)
+        from . import reminders
+        with mock.patch("fitness.reminders._push", return_value="ok") as push:
+            for _ in range(2):
+                reminders._quiet_until = None
+                self.client.get("/api/reminders/send/")
+        self.assertEqual([call.args[0][2]["url"] for call in push.call_args_list], ["/#fasting"])
+        self.assertEqual(self.user.notifications.count(), 1)
 
 
 class AutoPeriodTests(PivoTestCase):

@@ -7,12 +7,14 @@
 
   <link rel="stylesheet" href="{% static 'css/home.css' %}">
   <link rel="stylesheet" href="{% static 'css/period.css' %}">
+  <link rel="stylesheet" href="{% static 'css/fasting.css' %}">
 
   <link rel="preload" as="image" href="https://images.pexels.com/photos/11319146/pexels-photo-11319146.jpeg?auto=compress&cs=tinysrgb&w=800">
 
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script src="{% static 'js/calendar.js' %}" defer></script>
+<script src="{% static 'js/fasting.js' %}" defer></script>
 <script src="{% static 'js/cycle-status.js' %}" defer></script>
 <script type="module" src="{% static 'js/home.js' %}"></script>
 {% endblock %}
@@ -32,6 +34,8 @@
     </a>
   </div>
 </section>
+
+{% include "fitness/_fasting.html" %}
 
 <section class="row g-4">
   <div class="col-12 col-lg-4">

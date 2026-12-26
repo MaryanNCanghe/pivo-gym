@@ -993,7 +993,7 @@ self.addEventListener('fetch', e => {
   if (e.request.url.startsWith('OPENREPS_MEDIA')) return;
   // Never keep health data or private chats in the browser cache
   const path = new URL(e.request.url).pathname;
-  if (['/period/', '/reminders/', '/api/cycle/', '/api/reminders/', '/api/groups/', '/community/groups/', '/steps/shortcut/'].some(p => path.startsWith(p))) return;
+  if (['/period/', '/reminders/', '/api/cycle/', '/api/reminders/', '/api/fasting/', '/api/groups/', '/community/groups/', '/steps/shortcut/'].some(p => path.startsWith(p))) return;
   e.respondWith(
     fetch(e.request)
       .then(resp => {

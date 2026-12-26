@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -456,3 +458,21 @@ class GroupMessage(models.Model):
 
     class Meta:
         ordering = ["id"]
+
+
+class Fast(models.Model):
+    """One fast, from the last food to the next. `end` is empty while it is running."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="fasts")
+    start = models.DateTimeField()
+    end = models.DateTimeField(null=True, blank=True)
+    goal_hours = models.PositiveSmallIntegerField(default=14)
+    announced = models.BooleanField(default=False)   # the user was told that the goal is reached
+
+    class Meta:
+        ordering = ["-start"]
+        constraints = [models.UniqueConstraint(
+            fields=["user"], condition=models.Q(end=None), name="one_running_fast")]
+
+    @property
+    def goal_at(self):
+        return self.start + timedelta(hours=self.goal_hours)

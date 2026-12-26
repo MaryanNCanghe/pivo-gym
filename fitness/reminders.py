@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from . import fasting
 from .models import Notification, PushKey, PushSubscription, Reminder, Workout
 from .timezones import parse_zone
 
@@ -137,6 +138,7 @@ def list_missed(user):
     """Catch up when the user opens Pivo, in case the scheduler was late or down."""
     for r in Reminder.objects.filter(user=user, enabled=True).select_related("user"):
         _list_in_app(r, _local_now(r))
+    fasting.announce(user)
 
 
 def _claim_ring(reminder, now):
@@ -178,6 +180,12 @@ def send_due(request):
             messages += [(sub, _message(r)) for sub in subs]
         if r.kind == Reminder.MEDICATION:
             quiet_until = min(quiet_until, timezone.now() + REPEAT)
+    fasts, next_goal = fasting.announce()
+    for fast in fasts:
+        if timezone.now() - fast.goal_at < GRACE:
+            messages += [(sub, fasting.message(fast)) for sub in fast.user.push_subscriptions.all()]
+    if next_goal:
+        quiet_until = min(quiet_until, next_goal)
     _quiet_until = quiet_until
     return JsonResponse({"sent": _push_all(messages)})
 
