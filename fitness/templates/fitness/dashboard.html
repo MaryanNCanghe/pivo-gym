@@ -6,14 +6,12 @@
 {% block head %}
 
 <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
-<link rel="stylesheet" href="{% static 'css/calendar.css' %}">
 
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script type="module" src="{% static 'js/dashboard-month.js' %}"></script>
 
 <script src="{% static 'js/water.js' %}" defer></script>
-<script src="{% static 'js/calendar.js' %}" defer></script>
 
 
 {% endblock %}
@@ -80,7 +78,5 @@
     <canvas id="dashboardChart"></canvas>
   </div>
 </section>
-
-{% include "fitness/_visit-calendar.html" %}
 
 {% endblock %}

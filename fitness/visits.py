@@ -1,4 +1,4 @@
-"""Remembers the days each user opened the app, for the calendar on the Dashboard."""
+"""Remembers the days each user opened the app, for the calendar on the home page."""
 import json
 from datetime import date
 

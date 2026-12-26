@@ -772,6 +772,12 @@ class FastingTests(PivoTestCase):
         self.do("start", 400, start=self.ago(1))   # inside the fast before
         self.assertEqual(self.do("delete", id=state["last"]["id"])["count"], 0)
 
+    def test_whole_day(self):
+        Fast.objects.create(user=self.user, start=self.now - timedelta(hours=64), end=self.now - timedelta(hours=50), goal_hours=16)
+        self.assertEqual(self.do("start", goal=24, start=self.ago(25))["running"]["goal"], 24)
+        state = self.do("end")
+        self.assertEqual((state["last"]["goal"], state["last"]["reached"], state["goal"]), (24, True, 16))   # not suggested again
+
     def test_a_slip_is_not_kept(self):
         self.do("start", goal=12)
         self.assertEqual(self.do("end")["count"], 0)

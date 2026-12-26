@@ -13,9 +13,6 @@
 {% block body %}
   <header class="page-header d-flex justify-content-between align-items-center mb-4">
     <div class="logo h3 m-0">Workouts</div>
-    <div class="actions">
-      <a href="{% url 'add_workout' %}" class="btn btn-primary">Create workout</a>
-    </div>
   </header>
 
 
@@ -70,7 +67,10 @@
   </section>
 
   <section class="section my-workouts" id="my-workouts">
-    <h3 class="h5">My workouts</h3>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h3 class="h5 m-0">My workouts</h3>
+      <a href="{% url 'add_workout' %}" class="btn-primary-min my-workouts-add" aria-label="Add a workout">＋ Add</a>
+    </div>
     <div id="workout-list"></div>
   </section>
 

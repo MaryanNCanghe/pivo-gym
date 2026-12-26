@@ -94,7 +94,6 @@ function showSteps(steps, goal) {
   el.textContent = now.toLocaleString();
   const label = document.getElementById('steps-goal-end');
   if (label) label.textContent = target.toLocaleString();
-  document.getElementById('steps-ring')?.style.setProperty('--p', Math.min(100, now / target * 100));
   const bar = document.getElementById('steps-progress');
   if (bar) bar.style.width = Math.min(100, Math.round(now / target * 100)) + '%';
   const kcal = document.getElementById('steps-kcal');
@@ -110,20 +109,3 @@ function showSteps(steps, goal) {
   document.dispatchEvent(new Event('pivo:steps'));
 }
 showSteps();
-
-(function waterWidget(){
-  const ring = document.getElementById('water-ring');
-  if (!ring) return;
-
-  const key = `pivo_water_${localISODate()}`;
-  const get = () => parseInt(localStorage.getItem(key) || '0', 10);
-  const render = () => {
-    document.getElementById('water-amount').textContent = get().toLocaleString();
-    ring.style.setProperty('--p', Math.min(100, get() / ring.dataset.goal * 100));
-  };
-  const add = ml => { localStorage.setItem(key, String(Math.max(0, get() + ml))); render(); };
-
-  document.getElementById('addWaterBtn').addEventListener('click', () => add(200));
-  document.getElementById('lessWaterBtn').addEventListener('click', () => add(-200));
-  render();
-})();

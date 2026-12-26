@@ -10,7 +10,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .models import Fast, Notification
 
-GOALS = (12, 14, 16, 18)           # hours; nothing longer on purpose
+GOALS = (12, 14, 16, 18, 24)       # hours; nothing longer on purpose
 SHORTEST = timedelta(hours=1)      # shorter ones are slips of the finger and are not kept
 OLDEST_START = timedelta(hours=36)
 CLOCK = timedelta(minutes=2)       # phones' clocks are a little off
@@ -66,7 +66,8 @@ def _state(user):
         "running": running and {"start": running.start.isoformat(), "goal": running.goal_hours},
         "last": last and {"id": last.pk, "start": last.start.isoformat(), "end": last.end.isoformat(),
                           "goal": last.goal_hours, "reached": last.end >= last.goal_at},
-        "goal": (running or last).goal_hours if running or last else 14,
+        # The plan offered next. A whole day is for now and then, so it is never the suggestion.
+        "goal": next((f.goal_hours for f in done if f.goal_hours < 24), 14),
         "week": [{"day": day.strftime("%a"), "hours": round(_hours(by_day[day]), 1) if day in by_day else 0,
                   "reached": reached(day)} for day in week],
         "streak": streak,

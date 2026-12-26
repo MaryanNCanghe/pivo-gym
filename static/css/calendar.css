@@ -1,4 +1,4 @@
-/* The days the app was opened, on the Dashboard */
+/* The days the app was opened, on the home page */
 .calendar-header {
   display: grid;
   grid-template-columns: 96px 1fr 96px;

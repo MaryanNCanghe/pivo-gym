@@ -1296,3 +1296,5 @@
 .exercise-guide[hidden] { display: none; }
 .exercise-guide ol { color: var(--pebble); font-size: .82rem; line-height: 1.55; margin: .75rem 0 0; padding-left: 1.2rem; }
 .exercise-guide li { margin-bottom: .3rem; }
+
+.my-workouts-add { border-radius: 999px; flex: none; font-size: .85rem; min-height: 40px; padding: .55rem 1rem; }

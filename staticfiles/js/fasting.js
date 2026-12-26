@@ -21,6 +21,8 @@
   const insulinAt = h => 10 + 12 * Math.exp(-h / 10) + 70 * (h / 0.75) * Math.exp(1 - h / 0.75);
   const insulinWord = h => h < 1 ? "High" : h < 4 ? "Going down" : h < 12 ? "Near resting" : "Low";
 
+  const plan = goal => goal < 24 ? `${goal}:${24 - goal}` : "24 h";
+
   let state = null, clockError = 0, mode = "", tick = null;
   const now = () => Date.now() + clockError;
 
@@ -50,20 +52,20 @@
       const start = Date.parse(running.start), passed = now() - start, goal = running.goal * HOUR;
       part = passed / goal;
       hours = passed / HOUR;
-      label = hours >= 24 ? "Please eat" : part >= 1 ? "Goal reached 🎉" : "Fasting";
+      label = hours >= (running.goal < 24 ? 24 : 25) ? "Please eat" : part >= 1 ? "Goal reached 🎉" : "Fasting";
       time = clock(passed);
       left = part >= 1 ? `${span(passed - goal)} over` : `${span(goal - passed)} left`;
       main = stageAt(hours).name;
       until = part >= 1 ? "" : `Goal ${when(start + goal).replace("Today, ", "at ")}`;
     } else {
-      const eating = (24 - (last?.goal ?? 0)) * HOUR;
+      const eating = (24 - (last?.goal ?? 0) || 24) * HOUR;   // a day of eating after a day of fasting
       const next = last ? Date.parse(last.end) + eating : 0;
       if (next > now()) {
         part = 1 - (next - now()) / eating;
         wave = false;   // the circle is the eating time now
         [label, time, left, main] = ["Eating time", clock(next - now()), "left", `Next fast ${when(next).replace("Today, ", "at ")}`];
       } else {
-        [label, time, left, main] = ["Ready", `${state.goal}:${24 - state.goal}`, "your plan", "Start when you finish eating"];
+        [label, time, left, main] = ["Ready", plan(state.goal), "your plan", "Start when you finish eating"];
       }
     }
     const texts = { fastLabel: label, fastTime: time, fastLeft: left, fastNow: main, fastUntil: until,
@@ -103,7 +105,7 @@
     const { running, last, week } = state;
     const goal = running?.goal ?? state.goal;
     drawn = "";
-    $id("fastPlan").textContent = `${goal}:${24 - goal}`;
+    $id("fastPlan").textContent = plan(goal);
     $id("fastStarted").textContent = running ? when(running.start) : "–";
     $id("fastBlocked").textContent = running ? "" : state.blocked;
     $id("fastBlocked").hidden = running || !state.blocked;
@@ -149,6 +151,7 @@
     $id("fastError").textContent = "";
     $id("fastPlans").hidden = mode === "end";
     form.elements.goal.value = String(running?.goal ?? state.goal);
+    showHint();
     $id("fastWhenLabel").textContent = mode === "end" ? "When did you eat?" : "When did you finish eating?";
     const field = form.elements.when;
     field.value = local(mode === "edit" ? running.start : now());
@@ -159,6 +162,13 @@
     $id("fastButtons").hidden = true;
     form.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
+
+  function showHint() {
+    $id("fastHint").textContent = form.elements.goal.value === "24"
+      ? "A whole day without food. Once or twice a week at most, and only if you're used to fasting."
+      : "Hours fasting : hours for eating";
+  }
+  $id("fastPlans").addEventListener("change", showHint);
 
   function close() {
     form.hidden = true;

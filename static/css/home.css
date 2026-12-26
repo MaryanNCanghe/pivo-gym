@@ -44,6 +44,13 @@ div.today { display: grid; gap: .6rem; }
 .today-ring strong { color: var(--pebble); font-size: 1.1rem; font-weight: 800; line-height: 1.15; }
 .today-ring small { color: var(--muted); font-size: .64rem; font-weight: 600; }
 
+.today-steps { margin: auto 0; text-align: left; width: 100%; }
+.today-steps strong { color: var(--pebble); font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+.today-steps small { color: var(--muted); font-size: .7rem; font-weight: 600; }
+.today-bar { background: var(--oat); border-radius: 999px; height: 12px; margin: .4rem 0 .7rem; overflow: hidden; }
+.today-bar.thin { height: 6px; margin: .3rem 0 0; }
+.today-bar div { background: linear-gradient(90deg, #ff7ab8, var(--olive)); border-radius: inherit; height: 100%; transition: width .4s ease; width: 0; }
+
 .today-macros { display: flex; font-size: .64rem; gap: .2rem; justify-content: space-between; list-style: none; margin: 0; padding: 0; width: 100%; }
 .today-macros li { color: var(--muted); font-weight: 600; line-height: 1.3; }
 .today-macros li::before { background: var(--dot); border-radius: 50%; content: ""; display: inline-block; height: 7px; margin-right: 3px; width: 7px; }
@@ -52,12 +59,13 @@ div.today { display: grid; gap: .6rem; }
 .today-macros .carbs { --dot: #f8bbd9; }
 .today-macros .fat { --dot: #9c27b0; }
 
-.today-water { display: flex; gap: .4rem; margin: -.1rem 0 auto; }
-.today-water button, .today-card .step-connect {
+.today-card .step-connect {
   background: var(--oat); border: 0; border-radius: 999px; box-shadow: none; color: #b0126a;
   font-size: .8rem; font-weight: 700; min-height: 40px; min-width: 40px; padding: 0 .9rem;
 }
-.today-water button:hover, .today-card .step-connect:hover { background: var(--dusk); }
+.today-card .step-connect:hover { background: var(--dusk); }
+.today-book { background: var(--oat); color: var(--olive); }
+.today > .section { margin: 0; }
 /* Help and messages about the connection are on the Steps page */
 .today-card .step-counter { margin: auto 0 0; }
 .today-card .step-status, .today-card .step-help { display: none; }
@@ -75,3 +83,38 @@ div.today { display: grid; gap: .6rem; }
 @media (max-width: 767px) {
   main > .section:has(> .today) { margin-top: -.75rem; }
 }
+
+/* WATER */
+.water-amount {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--pebble);
+}
+.glasses-grid {
+  max-width: 420px;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+.glass {
+  width: 100%;
+  aspect-ratio: 1 / 1.4;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-soft);
+}
+.glass-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: #e91e8c;
+  height: 0%;
+  transition: height .25s ease;
+}
+
+.steps-link { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--border); }
+.steps-link span { font-size: 1.5rem; line-height: 1; }

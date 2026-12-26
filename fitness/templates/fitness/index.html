@@ -7,6 +7,9 @@
   <link rel="stylesheet" href="{% static 'css/period.css' %}">
   <link rel="stylesheet" href="{% static 'css/home.css' %}">
   <link rel="stylesheet" href="{% static 'css/fasting.css' %}">
+  <link rel="stylesheet" href="{% static 'css/calendar.css' %}">
+  <script src="{% static 'js/water.js' %}" defer></script>
+  <script src="{% static 'js/calendar.js' %}" defer></script>
   <script src="{% static 'js/fasting.js' %}" defer></script>
   <script src="{% static 'js/cycle-status.js' %}" defer></script>
   <script src="{% static 'js/home.js' %}" defer></script>
@@ -26,11 +29,13 @@
 
   <section class="today-card">
     <h2><a href="{% url 'steps' %}">Steps</a></h2>
-    <div class="today-ring" id="steps-ring">
+    <div class="today-steps">
       <strong id="steps-count" data-steps="{{ steps_today|default:0 }}" data-goal="{{ steps_goal|default:10000 }}">0</strong>
       <small>of <span id="steps-goal-end">10,000</span></small>
+      <div class="today-bar" role="presentation"><div id="steps-progress"></div></div>
+      <p><span id="steps-kcal" data-per-step="{{ kcal_per_step }}" data-active="{{ kcal_active }}"></span> burned</p>
+      <div class="today-bar thin" role="presentation"><div id="steps-kcal-bar"></div></div>
     </div>
-    <p><span id="steps-kcal" data-per-step="{{ kcal_per_step }}" data-active="{{ kcal_active }}"></span> burned</p>
     {% include "fitness/_step-counter.html" %}
   </section>
 
@@ -49,15 +54,11 @@
   </section>
 
   <section class="today-card">
-    <h2><a href="{% url 'reminders' %}" aria-label="Water reminders">Water</a></h2>
-    <div class="today-ring" id="water-ring" data-goal="2000">
-      <strong id="water-amount">0</strong>
-      <small>of 2,000 ml</small>
+    <h2><a href="{% url 'recipes' %}?book=1">Recipes Book</a></h2>
+    <div class="today-ring today-book">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.5 5 8 4.5 3 4.5v13c5 0 7.5 .5 9 2 1.5-1.5 4-2 9-2v-13c-5 0-7.5 .5-9 2Z"/><path d="M12 6.5v13"/></svg>
     </div>
-    <div class="today-water">
-      <button type="button" id="lessWaterBtn" aria-label="Remove 200 ml">−</button>
-      <button type="button" id="addWaterBtn">+200 ml</button>
-    </div>
+    <p>{% if recipe_count %}{{ recipe_count }} recipe{{ recipe_count|pluralize }}{% else %}Add your first recipe{% endif %}</p>
   </section>
 
   <section class="today-card cycle-status" id="cycleStatus" data-phase="none">
@@ -71,5 +72,22 @@
   </section>
 
 </div>
+
+<section class="section">
+  <h3 class="card-title">Water Intake</h3>
+  <div class="water-head d-flex align-items-baseline gap-2">
+    <span id="water-amount" class="water-amount">0</span>
+    <span class="text-muted-pivo">ml</span>
+  </div>
+  <div id="glasses-container" class="glasses-grid mt-2" aria-label="Water glasses"></div>
+  <div class="mt-3 d-flex gap-2">
+    <button type="button" id="addWaterBtn" class="btn btn-primary-min">+200ml</button>
+    <button type="button" id="resetWaterBtn" class="btn btn-outline-min">Reset</button>
+  </div>
+  <a class="steps-link" href="{% url 'reminders' %}">Set reminders <span aria-hidden="true">›</span></a>
+</section>
+
+{% include "fitness/_visit-calendar.html" %}
+
 </div>
 {% endblock %}

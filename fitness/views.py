@@ -24,7 +24,7 @@ from django.views.decorators.http import require_GET, require_POST
 from . import burn, foods, groups, health_sync, openreps, reminders, search, topics
 from .utils import get_daily_goal, profile_complete
 from .models import (
-    MealEntry, DailyGoal, DailySummary, set_day_steps, update_today_summary,
+    MealEntry, DailyGoal, DailySummary, Recipe, set_day_steps, update_today_summary,
     WorkoutSession, Workout, WorkoutExercise, ExerciseSet, Post, Comment,
     Notification, Challenge, ChallengeParticipant, ChatGroup,
 )
@@ -294,6 +294,7 @@ def index(request: HttpRequest) -> HttpResponse:
         return redirect("questions")
 
     return render(request, "fitness/index.html", {
+        "recipe_count": Recipe.objects.filter(Q(user=request.user) | Q(saved_by=request.user)).distinct().count(),
         **steps_context(request.user),
         **health_sync.page_context(request),
     })
