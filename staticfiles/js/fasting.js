@@ -44,72 +44,58 @@
   function drawTime() {
     if (!state) return;
     const { running, last } = state;
-    let part = 0, label, time, below;
+    let part = 0, label, time, left, main, until = "", hours = null, wave = true;
 
     if (running) {
       const start = Date.parse(running.start), passed = now() - start, goal = running.goal * HOUR;
       part = passed / goal;
-      const reached = part >= 1;
-      label = passed >= 24 * HOUR ? "Please eat" : reached ? "Goal reached 🎉" : "Fasting";
+      hours = passed / HOUR;
+      label = hours >= 24 ? "Please eat" : part >= 1 ? "Goal reached 🎉" : "Fasting";
       time = clock(passed);
-      below = reached ? `${span(passed - goal)} over` : `${span(goal - passed)} left`;
+      left = part >= 1 ? `${span(passed - goal)} over` : `${span(goal - passed)} left`;
+      main = stageAt(hours).name;
+      until = part >= 1 ? "" : `Goal ${when(start + goal).replace("Today, ", "at ")}`;
     } else {
-      const next = last ? Date.parse(last.end) + (24 - last.goal) * HOUR : 0;
+      const eating = (24 - (last?.goal ?? 0)) * HOUR;
+      const next = last ? Date.parse(last.end) + eating : 0;
       if (next > now()) {
-        part = 1 - (next - now()) / ((24 - last.goal) * HOUR);
-        [label, time, below] = ["Eating time", clock(next - now()), `next fast ${when(next).replace("Today, ", "at ")}`];
+        part = 1 - (next - now()) / eating;
+        wave = false;   // the circle is the eating time now
+        [label, time, left, main] = ["Eating time", clock(next - now()), "left", `Next fast ${when(next).replace("Today, ", "at ")}`];
       } else {
-        [label, time, below] = ["Ready", `${state.goal}:${24 - state.goal}`, "start when you finish eating"];
+        [label, time, left, main] = ["Ready", `${state.goal}:${24 - state.goal}`, "your plan", "Start when you finish eating"];
       }
     }
-    $id("fastLabel").textContent = label;
-    $id("fastTime").textContent = time;
-    $id("fastGoal").textContent = below;
+    const texts = { fastLabel: label, fastTime: time, fastLeft: left, fastNow: main, fastUntil: until,
+      fastInsulin: hours === null ? "" : insulinWord(hours) };
+    for (const [id, text] of Object.entries(texts)) if ($id(id).textContent !== text) $id(id).textContent = text;
+    $id("fastInsulinRow").hidden = !running;
     $id("fastRing").style.strokeDasharray = `${Math.min(100, part * 100)} 100`;
-    drawBody();
+    drawBody(hours, wave);
   }
 
   let drawn = "";
-  function drawBody() {
-    const { running } = state;
-    const start = running ? Date.parse(running.start) : 0;
-    const hours = running ? (now() - start) / HOUR : null;
-    const key = running ? `${start} ${running.goal} ${Math.floor(hours * 60)}` : "idle";
+  function drawBody(hours, wave) {
+    const key = `${wave} ${hours === null ? "" : Math.floor(hours * 60)}`;
     if (key === drawn) return;   // once a minute is enough
     drawn = key;
-
-    const stage = stageAt(hours ?? 0);
-    const next = STAGES[STAGES.indexOf(stage) + 1];
-    $id("fastStageWhen").textContent = running ? "Your body now" : "What happens in a fast";
-    $id("fastStageName").textContent = running ? stage.name : "From food to fat";
-    $id("fastStageText").textContent = running ? stage.text
-      : "After you eat, your body first uses that food, then the sugar it has stored, and then more and more fat.";
-    // Nobody is led on to a longer fast than the plan
-    const show = running && next && next.from <= running.goal && hours < running.goal;
-    $id("fastNext").textContent = show ? `Next: ${next.name}, about ${when(start + next.from * HOUR).replace("Today, ", "at ")}` : "";
-    $id("fastInsulin").textContent = running ? insulinWord(hours) : "";
-    $id("fastStages").querySelectorAll("li").forEach((li, i) => li.classList.toggle("now", Boolean(running) && STAGES[i] === stage));
-    drawCurve(hours);
+    const goal = state.running?.goal ?? state.goal;
+    $id("fastWave").setAttribute("d", wave ? waveTo(goal, goal) : "");
+    $id("fastWaveDone").setAttribute("d", hours ? waveTo(Math.min(hours, goal), goal) : "");
+    const stage = hours === null ? null : stageAt(hours);
+    $id("fastStages").querySelectorAll("li").forEach((li, i) => li.classList.toggle("now", STAGES[i] === stage));
   }
 
-  function drawCurve(hours) {
-    const end = Math.max(state.running?.goal ?? state.goal, Math.min(hours ?? 0, 24));
-    const x = h => 4 + h / end * 292, y = v => 74 - v * 0.68;
-    const line = (from, to) => Array.from({ length: 81 }, (_, i) => from + (to - from) * i / 80)
-      .map((h, i) => `${i ? "L" : "M"}${x(h).toFixed(1)} ${y(insulinAt(h)).toFixed(1)}`).join("");
-    const at = hours === null ? null : Math.min(hours, end);
-    const marks = STAGES.filter(s => s.from && s.from < end).map(s => s.from);
-    $id("fastCurve").innerHTML = `
-      ${marks.map(h => `<line class="grid" x1="${x(h)}" x2="${x(h)}" y1="6" y2="74"/>`).join("")}
-      <path class="rest" d="${line(0, end)}"/>
-      ${at === null ? "" : `
-        <path class="area" d="${line(0, at)}L${x(at)} 74L4 74Z"/>
-        <path class="done" d="${line(0, at)}"/>
-        <circle cx="${Math.min(294, Math.max(6, x(at)))}" cy="${y(insulinAt(at))}" r="5"/>`}
-      <line class="base" x1="4" x2="296" y1="74" y2="74"/>
-      <text x="4" y="90">Ate</text>
-      ${marks.filter(h => end - h >= 3).map(h => `<text x="${x(h)}" y="90" text-anchor="middle">${h} h</text>`).join("")}
-      <text x="296" y="90" text-anchor="end">${Math.round(end)} h</text>`;
+  // The insulin curve bent around the timer: one turn is the whole fast, starting at the top
+  function waveTo(hours, goal) {
+    const point = (h, r) => {
+      const angle = h / goal * 2 * Math.PI;
+      return `${(70 + r * Math.sin(angle)).toFixed(1)} ${(70 - r * Math.cos(angle)).toFixed(1)}`;
+    };
+    const steps = Array.from({ length: 121 }, (_, i) => hours * i / 120);
+    const outside = steps.map(h => point(h, 53 + insulinAt(h) * 0.17));
+    const inside = steps.map(h => point(h, 53)).reverse();
+    return `M${[...outside, ...inside].join("L")}Z`;
   }
 
   // ── What changes when something is saved ────────────────────
@@ -118,13 +104,7 @@
     const goal = running?.goal ?? state.goal;
     drawn = "";
     $id("fastPlan").textContent = `${goal}:${24 - goal}`;
-    $id("fastTimes").hidden = !running;
-    if (running) {
-      $id("fastStarted").textContent = when(running.start);
-      $id("fastEnds").textContent = when(Date.parse(running.start) + goal * HOUR);
-    }
-    $id("fastMarks").innerHTML = running ? STAGES.filter(s => s.from && s.from < goal).map(s =>
-      `<circle r="2" cx="60" cy="8" transform="rotate(${s.from / goal * 360} 60 60)"/>`).join("") : "";
+    $id("fastStarted").textContent = running ? when(running.start) : "–";
     $id("fastBlocked").textContent = running ? "" : state.blocked;
     $id("fastBlocked").hidden = running || !state.blocked;
 
@@ -134,8 +114,7 @@
     $id("fastEditBtn").hidden = !running;
 
     $id("fastWeek").innerHTML = week.map((d, i) => `
-      <li class="${d.reached ? "reached" : ""}${i === 6 ? " today" : ""}">
-        <small>${d.hours ? Math.round(d.hours) : ""}</small>
+      <li class="${d.reached ? "reached" : ""}${i === 6 ? " today" : ""}" title="${d.hours} h">
         <span><i style="height:${Math.min(100, d.hours / 18 * 100)}%"></i></span>${d.day}
       </li>`).join("");
     $id("fastStreak").textContent = state.streak;

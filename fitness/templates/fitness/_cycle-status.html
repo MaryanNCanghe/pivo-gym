@@ -6,7 +6,6 @@
     <span id="statusSub" class="cycle-sub"></span>
     <span id="statusNext" class="cycle-next"></span>
   </div>
-  {% if not calendar_link %}<p id="statusHint" class="text-muted-pivo"></p>{% endif %}
+  <p id="statusHint" class="text-muted-pivo"></p>
   <button id="quickLogBtn" class="btn-primary-min" type="button" hidden></button>
-  {% if calendar_link %}<p class="cycle-open"><a href="{% url 'period' %}">Open calendar ›</a></p>{% endif %}
 </section>

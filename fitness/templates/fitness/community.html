@@ -23,6 +23,13 @@
   <h1 class="card-title">Community</h1>
   <p class="text-muted-pivo">Share your fitness journey with others</p>
 </div>
+
+<form id="commSearch" class="comm-search" role="search">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+  <input type="search" name="q" maxlength="100" placeholder="Search topics, chats, challenges" aria-label="Search the Community" autocapitalize="none" autocomplete="off" enterkeyhint="search">
+  <button type="button" id="commSearchClear" aria-label="Clear search" hidden>✕</button>
+</form>
+<div id="searchResults" aria-live="polite" hidden></div>
 {% endif %}
 
 <!-- Group chats -->
@@ -37,7 +44,6 @@
     <small id="groupNewError" role="alert"></small>
     <button type="submit" class="btn-primary-min">Open group</button>
   </form>
-  <input id="groupSearch" type="search" class="form-control group-search" placeholder="Search #tags" aria-label="Search tags" autocapitalize="none" autocomplete="off" hidden>
   <ul id="groupList" class="group-list"></ul>
   <button type="button" id="groupAll" class="group-link" hidden>Show all groups</button>
 </div>
@@ -70,13 +76,13 @@
 </div>
 
 {% if topics %}
-<nav class="topic-bar" aria-label="Topics">
+<nav class="topic-bar" id="topicBar" aria-label="Topics">
   {% for tag, posts in topics %}<a href="{% url 'community' %}?tag={{ tag|urlencode }}">#{{ tag }} <small>{{ posts }}</small></a>{% endfor %}
 </nav>
 {% endif %}
 
 <!-- Create post -->
-<div class="section comm-compose">
+<div class="section comm-compose" id="composeBox">
   <div class="comm-compose-top">
     <div id="composeAvatar" class="comm-avatar"></div>
     <textarea id="postContent" class="comm-textarea" placeholder="What's on your mind? Add a #topic" rows="2"{% if topic %} data-topic="{{ topic }}"{% endif %}></textarea>

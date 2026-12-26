@@ -3,7 +3,7 @@
   "use strict";
 
   const $id = id => document.getElementById(id);
-  const list = $id("groupList"), form = $id("groupNew"), search = $id("groupSearch"), error = $id("groupNewError");
+  const list = $id("groupList"), form = $id("groupNew"), error = $id("groupNewError");
   const FEW = 5;   // shown before "Show all"
   let showAll = false, groups = [];
 
@@ -45,35 +45,29 @@
     return item;
   }
 
+  window.buildGroupRow = row;   // also used by the search
+
   function draw() {
-    const few = !showAll && !search.value.trim();
     // Joined groups are never hidden behind "Show all"
-    const count = few ? Math.max(FEW, groups.filter(g => g.joined).length) : groups.length;
+    const count = !showAll ? Math.max(FEW, groups.filter(g => g.joined).length) : groups.length;
     list.replaceChildren(...groups.slice(0, count).map(row));
     if (!groups.length) {
-      list.append(el("li", "group-none", search.value.trim() ? "No group with this tag yet. Open it with ＋ New!" : "No groups yet. Open the first one!"));
+      list.append(el("li", "group-none", "No groups yet. Open the first one!"));
     }
     $id("groupAll").hidden = count >= groups.length;
-    search.hidden = groups.length <= FEW && !search.value;
   }
 
-  let asked = 0;
   async function load() {
-    const turn = ++asked;
     try {
-      const res = await fetch(`/api/groups/?q=${encodeURIComponent(search.value.trim())}`, { cache: "no-store" });
+      const res = await fetch("/api/groups/", { cache: "no-store" });
       if (!res.ok) throw new Error();
-      const data = await res.json();
-      if (turn !== asked) return;   // the user typed on
-      groups = data.groups;
+      groups = (await res.json()).groups;
       draw();
     } catch {
       list.replaceChildren(el("li", "group-none", "Couldn't load the groups. Please reload the page."));
     }
   }
 
-  let wait = null;
-  search.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(load, 250); });
   $id("groupAll").onclick = () => { showAll = true; draw(); };
   $id("groupNewBtn").onclick = e => {
     form.hidden = !form.hidden;

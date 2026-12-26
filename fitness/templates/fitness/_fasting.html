@@ -1,85 +1,76 @@
-<section class="section mt-4 fast" id="fasting">
-  <div class="fast-head">
-    <h3 class="card-title">Fasting</h3>
-    <span id="fastPlan" class="fast-plan"></span>
-  </div>
+<section class="fast" id="fasting">
+  <h2 class="fast-head">Fasting <span id="fastPlan"></span></h2>
 
   <div class="fast-main">
-    <div class="fast-left">
-      <div class="fast-ring">
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <defs>
-            <linearGradient id="fastGradient" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#ff7ab8"/><stop offset="1" stop-color="#e91e8c"/>
-            </linearGradient>
-          </defs>
-          <circle class="fast-ring-bg" cx="60" cy="60" r="52" pathLength="100"/>
-          <circle class="fast-ring-fg" id="fastRing" cx="60" cy="60" r="52" pathLength="100"/>
-          <g id="fastMarks"></g>
-        </svg>
-        <div class="fast-ring-text">
-          <small id="fastLabel">Loading…</small>
-          <strong id="fastTime" role="timer"></strong>
-          <small id="fastGoal"></small>
-        </div>
+    <div class="fast-ring">
+      <svg viewBox="0 0 140 140" aria-hidden="true">
+        <defs>
+          <linearGradient id="fastGradient" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ff7ab8"/><stop offset="1" stop-color="#e91e8c"/>
+          </linearGradient>
+        </defs>
+        <!-- The insulin level, as a wave around the timer -->
+        <path id="fastWave" class="fast-wave"/>
+        <path id="fastWaveDone" class="fast-wave done"/>
+        <g transform="rotate(-90 70 70)">
+          <circle class="fast-ring-bg" cx="70" cy="70" r="46" pathLength="100"/>
+          <circle class="fast-ring-fg" id="fastRing" cx="70" cy="70" r="46" pathLength="100"/>
+        </g>
+      </svg>
+      <div class="fast-ring-text">
+        <strong id="fastTime" role="timer"></strong>
+        <small id="fastLeft"></small>
       </div>
-
-      <dl class="fast-times" id="fastTimes" hidden>
-        <div><dt>Started</dt><dd id="fastStarted"></dd></div>
-        <div><dt>Goal</dt><dd id="fastEnds"></dd></div>
-      </dl>
-
-      <p id="fastBlocked" class="fast-note" hidden></p>
-      <div id="fastButtons" class="fast-buttons">
-        <button type="button" id="fastMainBtn" class="btn-primary-min" hidden></button>
-        <button type="button" id="fastEditBtn" class="fast-link" hidden>Change start or plan</button>
-      </div>
-
-      <form id="fastForm" class="fast-form" hidden>
-        <fieldset id="fastPlans">
-          <legend>Plan</legend>
-          <div>
-            <label><input type="radio" name="goal" value="12"><span><b>12:12</b>Gentle</span></label>
-            <label><input type="radio" name="goal" value="14"><span><b>14:10</b>Easy</span></label>
-            <label><input type="radio" name="goal" value="16"><span><b>16:8</b>Popular</span></label>
-            <label><input type="radio" name="goal" value="18"><span><b>18:6</b>Advanced</span></label>
-          </div>
-          <small>Hours fasting : hours for eating</small>
-        </fieldset>
-        <label class="fast-when"><span id="fastWhenLabel"></span>
-          <input type="datetime-local" name="when" required>
-        </label>
-        <button type="submit" class="btn-primary-min"></button>
-        <button type="button" id="fastCancel" class="fast-link">Cancel</button>
-      </form>
-      <p id="fastError" class="fast-error" role="alert"></p>
     </div>
 
-    <div class="fast-right">
-      <div class="fast-stage">
-        <small id="fastStageWhen"></small>
-        <h4 id="fastStageName"></h4>
-        <p id="fastStageText"></p>
-        <p id="fastNext" class="fast-next"></p>
-      </div>
-
-      <div class="fast-insulin">
-        <div class="fast-insulin-head"><span>Insulin level <small>estimate</small></span><strong id="fastInsulin"></strong></div>
-        <svg id="fastCurve" viewBox="0 0 300 96" role="img" aria-label="Estimated insulin level during a fast"></svg>
+    <div class="fast-info">
+      <small id="fastLabel">Loading…</small>
+      <strong id="fastNow"></strong>
+      <span id="fastUntil"></span>
+      <span id="fastInsulinRow" class="fast-insulin" hidden>Insulin <b id="fastInsulin"></b> <i>estimate</i></span>
+      <div id="fastButtons" class="fast-buttons">
+        <button type="button" id="fastMainBtn" class="btn-primary-min" hidden></button>
+        <button type="button" id="fastEditBtn" class="fast-link" hidden>Change</button>
       </div>
     </div>
   </div>
+
+  <p id="fastBlocked" class="fast-note" hidden></p>
+  <form id="fastForm" class="fast-form" hidden>
+    <fieldset id="fastPlans">
+      <legend>Plan</legend>
+      <div>
+        <label><input type="radio" name="goal" value="12"><span><b>12:12</b>Gentle</span></label>
+        <label><input type="radio" name="goal" value="14"><span><b>14:10</b>Easy</span></label>
+        <label><input type="radio" name="goal" value="16"><span><b>16:8</b>Popular</span></label>
+        <label><input type="radio" name="goal" value="18"><span><b>18:6</b>Advanced</span></label>
+      </div>
+      <small>Hours fasting : hours for eating</small>
+    </fieldset>
+    <label class="fast-when"><span id="fastWhenLabel"></span>
+      <input type="datetime-local" name="when" required>
+    </label>
+    <button type="submit" class="btn-primary-min"></button>
+    <button type="button" id="fastCancel" class="fast-link">Cancel</button>
+  </form>
+  <p id="fastError" class="fast-error" role="alert"></p>
 
   <div class="fast-week">
     <ol id="fastWeek" aria-label="Fasts in the last 7 days"></ol>
-    <dl>
-      <div><dd id="fastStreak">0</dd><dt>day streak</dt></div>
-      <div><dd id="fastCount">0</dd><dt>fasts done</dt></div>
-      <div><dd id="fastAverage">0 h</dd><dt>average</dt></div>
-    </dl>
+    <span><b id="fastStreak">0</b> day streak</span>
   </div>
-  <p id="fastLast" class="fast-last" hidden><span></span> <button type="button" class="fast-link">Delete</button></p>
-  <a id="fastPush" class="steps-link" href="{% url 'reminders' %}" hidden>Get a notification at your goal <span aria-hidden="true">›</span></a>
+
+  <div class="fast-more">
+  <details class="fast-how">
+    <summary>My fasts</summary>
+    <dl>
+      <div><dt>Started</dt><dd id="fastStarted">–</dd></div>
+      <div><dt>Fasts done</dt><dd id="fastCount">0</dd></div>
+      <div><dt>Average</dt><dd id="fastAverage">0 h</dd></div>
+    </dl>
+    <p id="fastLast" class="fast-last" hidden><span></span> <button type="button" class="fast-link">Delete</button></p>
+    <a id="fastPush" class="fast-link" href="{% url 'reminders' %}" hidden>Get a notification at your goal ›</a>
+  </details>
 
   <details class="fast-how">
     <summary>How fasting works</summary>
@@ -91,6 +82,6 @@
       <li>Tap <b>End fast</b> when you eat. Pivo then shows how long your eating time is.</li>
       <li>New to it? Begin with 12:12. Most of it happens while you sleep.</li>
     </ul>
-    <p class="fast-more"><a href="{% url 'privacy' %}#fasting">Is fasting right for me?</a></p>
   </details>
+  </div>
 </section>

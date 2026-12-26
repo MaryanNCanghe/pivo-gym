@@ -121,16 +121,22 @@ def groups(request):
             return _error(f"#{tag} already exists. You can join it.", 409)
         return JsonResponse({"tag": tag})
 
-    mine = set(request.user.group_memberships.values_list("group_id", flat=True))
-    unread = dict(GroupMessage.objects.filter(
-        group__members__user=request.user, id__gt=F("group__members__last_read"),
-    ).exclude(user=request.user).order_by().values_list("group").annotate(Count("id")))
-    every = ChatGroup.objects.annotate(member_count=Count("members")).order_by("-member_count", "tag")
+    every = ChatGroup.objects.all()
     query = re.sub(r"[#\s-]+", "", request.GET.get("q", "")).lower()
     if query:
         every = every.filter(tag__contains=query)
-    listed = [*every.filter(pk__in=mine), *every.exclude(pk__in=mine)[:LISTED]]
-    return JsonResponse({"groups": [_group_json(g, request.user, g.pk in mine, unread.get(g.pk, 0)) for g in listed]})
+    return JsonResponse({"groups": list_json(request.user, every)})
+
+
+def list_json(user, every, limit=LISTED):
+    """These groups for the page: all of the user's own, then the biggest others."""
+    mine = set(user.group_memberships.values_list("group_id", flat=True))
+    unread = dict(GroupMessage.objects.filter(
+        group__members__user=user, id__gt=F("group__members__last_read"),
+    ).exclude(user=user).order_by().values_list("group").annotate(Count("id")))
+    every = every.annotate(member_count=Count("members")).order_by("-member_count", "tag")
+    listed = [*every.filter(pk__in=mine), *every.exclude(pk__in=mine)[:limit]]
+    return [_group_json(g, user, g.pk in mine, unread.get(g.pk, 0)) for g in listed]
 
 
 @login_required

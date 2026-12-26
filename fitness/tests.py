@@ -399,6 +399,31 @@ class CommunityTests(PivoTestCase):
         self.assertContains(self.client.get("/community/?tag=%23Yoga"), "/community/groups/yoga/")
         self.assertNotContains(self.client.get("/community/?tag=<script>x"), "<script>x")
 
+    def test_search(self):
+        for text in ("Loved it #Yoga", "yoga without a tag", "#morningrun today", "none"):
+            Post.objects.create(user=self.user, content=text)
+        group = ChatGroup.objects.create(tag="flexible", description="Yoga at home", creator=self.user)
+        GroupMessage.objects.create(group=group, user=self.user, text="secretword")
+        for title in ("Yoga every day", "10k steps"):
+            Challenge.objects.create(creator=self.user, title=title, end_date=date(2030, 1, 1))
+
+        def found(q):
+            data = self.client.get("/api/community/search/", {"q": q}).json()
+            posts = self.client.get("/api/posts/", {"q": q}).json()["posts"]
+            return ([t for t, _ in data["topics"]], [g["tag"] for g in data["groups"]],
+                    [c["title"] for c in data["challenges"]], len(posts))
+
+        self.assertEqual(found("#YOGA"), (["yoga"], ["flexible"], ["Yoga every day"], 2))
+        self.assertEqual(found("yoga day"), ([], [], ["Yoga every day"], 0))    # every word must be there
+        self.assertEqual(found("morning run"), (["morningrun"], [], [], 1))
+        self.assertEqual(found("kiki")[3], 4)                                   # posts by this person
+        for nothing in ("secretword", "%", "#", "zzz"):                         # messages in groups stay private
+            self.assertEqual(found(nothing), ([], [], [], 0), nothing)
+        data = self.client.get("/api/community/search/").json()
+        self.assertEqual(data, {"topics": [], "groups": [], "challenges": []})
+        self.client.logout()
+        self.assertEqual(self.client.get("/api/community/search/?q=yoga").status_code, 302)
+
     def test_bad_page_number(self):
         self.assertEqual(self.client.get("/api/posts/?page=x").status_code, 200)
 
@@ -570,7 +595,7 @@ class CycleApiTests(PivoTestCase):
 
     def test_pages(self):
         self.assertEqual(self.client.get("/period/").status_code, 200)
-        self.assertContains(self.client.get("/"), "Open calendar")
+        self.assertContains(self.client.get("/"), 'id="cycleStatus"')
 
 
 class RecipePhotoTests(TestCase):

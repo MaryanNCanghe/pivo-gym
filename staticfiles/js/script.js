@@ -59,8 +59,8 @@ function showCaloriesLeft({ goal, summary, burned }) {
   document.getElementById("calories-left").textContent = Math.max(0, budget - eaten);
   document.getElementById("calories-sum").textContent = budget
     ? `${eaten.toLocaleString()} / ${budget.toLocaleString()}` : eaten.toLocaleString();
-  document.getElementById("calories-bar").style.width =
-    budget ? `${Math.min(100, eaten / budget * 100)}%` : "0%";
+  const bar = document.getElementById("calories-bar");   // not on Home
+  if (bar) bar.style.width = budget ? `${Math.min(100, eaten / budget * 100)}%` : "0%";
 }
 
 function localISODate() {
@@ -92,10 +92,9 @@ function showSteps(steps, goal) {
   const target = Number(el.dataset.goal) || 10000;
 
   el.textContent = now.toLocaleString();
-  ['steps-goal-label', 'steps-goal-end'].forEach(id => {
-    const label = document.getElementById(id);
-    if (label) label.textContent = target.toLocaleString();
-  });
+  const label = document.getElementById('steps-goal-end');
+  if (label) label.textContent = target.toLocaleString();
+  document.getElementById('steps-ring')?.style.setProperty('--p', Math.min(100, now / target * 100));
   const bar = document.getElementById('steps-progress');
   if (bar) bar.style.width = Math.min(100, Math.round(now / target * 100)) + '%';
   const kcal = document.getElementById('steps-kcal');
@@ -105,41 +104,26 @@ function showSteps(steps, goal) {
     kcal.textContent = `${active || !burned ? "" : "~"}${burned.toLocaleString()} kcal`;
     // Full when you burned what your whole step goal would burn
     const full = target * kcal.dataset.perStep;
-    document.getElementById('steps-kcal-bar').style.width = full ? `${Math.min(100, burned / full * 100)}%` : '0%';
+    const kcalBar = document.getElementById('steps-kcal-bar');
+    if (kcalBar) kcalBar.style.width = full ? `${Math.min(100, burned / full * 100)}%` : '0%';
   }
   document.dispatchEvent(new Event('pivo:steps'));
 }
 showSteps();
 
 (function waterWidget(){
-  const container = $('#glasses-container');
-  if (!container) return;
-
-  const amountEl = $('#water-amount');
-  const addBtn   = $('#addWaterBtn');
-  const resetBtn = $('#resetWaterBtn');
+  const ring = document.getElementById('water-ring');
+  if (!ring) return;
 
   const key = `pivo_water_${localISODate()}`;
   const get = () => parseInt(localStorage.getItem(key) || '0', 10);
-  const set = (v) => { localStorage.setItem(key, String(v)); render(); };
+  const render = () => {
+    document.getElementById('water-amount').textContent = get().toLocaleString();
+    ring.style.setProperty('--p', Math.min(100, get() / ring.dataset.goal * 100));
+  };
+  const add = ml => { localStorage.setItem(key, String(Math.max(0, get() + ml))); render(); };
 
-  function render(){
-    const ml = get();
-    if (amountEl) amountEl.textContent = ml;
-    container.innerHTML = '';
-    const glasses = Math.min(16, Math.floor(ml / 200));
-    for (let i = 0; i < 16; i++) {
-      const g = document.createElement('div');
-      g.className = 'glass';
-      const f = document.createElement('div');
-      f.className = 'glass-fill';
-      f.style.height = i < glasses ? '90%' : '0%';
-      g.appendChild(f);
-      container.appendChild(g);
-    }
-  }
-
-  addBtn?.addEventListener('click', () => set(get() + 200));
-  resetBtn?.addEventListener('click', () => set(0));
+  document.getElementById('addWaterBtn').addEventListener('click', () => add(200));
+  document.getElementById('lessWaterBtn').addEventListener('click', () => add(-200));
   render();
 })();

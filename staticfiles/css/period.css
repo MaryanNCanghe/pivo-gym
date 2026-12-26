@@ -58,8 +58,6 @@ main > .section:has(> .cycle-page) { background: none; border: 0; box-shadow: no
   transform: rotate(var(--today)) translateY(calc((var(--size) - var(--band)) / -2));
 }
 
-.cycle-open { margin: 1rem 0 0; }
-
 .cycle-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .cycle-cal-head h3 { margin: 0; text-align: center; text-transform: capitalize; }
 .cycle-nav {

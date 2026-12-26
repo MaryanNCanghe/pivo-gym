@@ -14,6 +14,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let currentPage = 1;
   let loading = false;
+  let query = "";      // what the search bar looks for
+  let feedTurn = 0;    // goes up when the feed starts again
 
   // ── Topics: a #tag in a post opens the posts about it ───────────
   const topic = postContent.dataset.topic || "";
@@ -434,20 +436,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ── Load feed ───────────────────────────────────────────────────
   async function loadPage(page) {
-    if (loading) return;
+    if (loading && page > 1) return;
     loading = true;
+    if (page === 1) {
+      feedTurn++;
+      feed.replaceChildren();
+      feedEmpty.hidden = feedEnd.hidden = true;
+    }
+    const turn = feedTurn;
     const spinner = document.createElement("div");
     spinner.className = "comm-loading";
     spinner.textContent = "Loading…";
     feed.appendChild(spinner);
 
     try {
-      const res = await fetch(`/api/posts/?page=${page}&tag=${encodeURIComponent(topic)}`);
+      const res = await fetch(`/api/posts/?page=${page}&tag=${encodeURIComponent(topic)}&q=${encodeURIComponent(query)}`);
       const data = await res.json();
+      if (turn !== feedTurn) return;   // a newer search has started
       spinner.remove();
 
       if (!data.posts.length && page === 1) {
-        feedEmpty.hidden = false;
+        feedEmpty.hidden = Boolean(query);
       }
 
       data.posts.forEach(p => {
@@ -458,10 +467,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       feedEnd.hidden = !data.has_more;
       currentPage = page;
+      return data.posts.length;
     } catch {
       spinner.remove();
     } finally {
-      loading = false;
+      if (turn === feedTurn) loading = false;
     }
   }
 
@@ -552,7 +562,79 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target === this) this.hidden = true;
   });
 
-  loadPage(1);
+  // ── Search: topics, group chats, challenges and posts ───────────
+  const searchForm = document.getElementById("commSearch");
+  if (searchForm) {
+    const input = searchForm.elements.q;
+    const clear = document.getElementById("commSearchClear");
+    const results = document.getElementById("searchResults");
+    const usual = ["groupBoard", "challengeBoard", "topicBar", "composeBox"]
+      .map(id => document.getElementById(id)).filter(Boolean);
+    let searchTurn = 0, wait = null;
+
+    const heading = text => Object.assign(document.createElement("h3"), { textContent: text });
+    const message = text => Object.assign(document.createElement("p"), { className: "search-none", textContent: text });
+    function part(title, box) {
+      const section = document.createElement("section");
+      section.append(heading(title), box);
+      results.append(section);
+    }
+    function box(tag, className, items) {
+      const el = document.createElement(tag);
+      el.className = className;
+      el.append(...items);
+      return el;
+    }
+
+    async function find() {
+      const text = input.value.trim();
+      if (text === query) return;
+      query = text;
+      const turn = ++searchTurn;
+      clear.hidden = !input.value;
+      // Kept in the address, so the back button returns to the results
+      history.replaceState(null, "", text ? `?q=${encodeURIComponent(text)}` : location.pathname);
+      usual.forEach(el => { el.hidden = Boolean(text); });
+      results.hidden = !text;
+      const posts = loadPage(1);
+      if (!text) {
+        results.replaceChildren();
+        loadChallenges();   // one may have been joined in the results
+        return;
+      }
+      try {
+        const res = await fetch(`/api/community/search/?q=${encodeURIComponent(text)}`);
+        if (!res.ok) throw new Error(res.status);
+        const found = await res.json();
+        const postCount = await posts;
+        if (turn !== searchTurn) return;   // typed on
+        results.replaceChildren();
+        if (found.topics.length) {
+          part("Topics", box("div", "topic-bar", found.topics.map(([tag, count]) => {
+            const link = document.createElement("a");
+            link.href = `/community/?tag=${encodeURIComponent(tag)}`;
+            link.append(`#${tag} `, Object.assign(document.createElement("small"), { textContent: count }));
+            return link;
+          })));
+        }
+        if (found.groups.length) part("Group chats", box("ul", "group-list", found.groups.map(window.buildGroupRow)));
+        if (found.challenges.length) part("Challenges", box("div", "", found.challenges.map(buildChallengeCard)));
+        if (postCount) results.append(heading("Posts"));
+        if (!results.children.length) results.append(message(`Nothing found for “${text}”.`));
+      } catch {
+        if (turn === searchTurn) results.replaceChildren(message("The search didn't work. Please try again."));
+      }
+    }
+
+    input.addEventListener("input", () => { clear.hidden = !input.value; clearTimeout(wait); wait = setTimeout(find, 300); });
+    searchForm.addEventListener("submit", e => { e.preventDefault(); clearTimeout(wait); find(); input.blur(); });
+    clear.addEventListener("click", () => { clearTimeout(wait); input.value = ""; find(); input.focus(); });
+
+    input.value = new URLSearchParams(location.search).get("q") || "";
+  }
+
+  if (searchForm?.elements.q.value.trim()) searchForm.requestSubmit();
+  else loadPage(1);
 
   // ── Challenge board ─────────────────────────────────────────────
   let challenges = [];

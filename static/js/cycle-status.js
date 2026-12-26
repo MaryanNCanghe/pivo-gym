@@ -78,6 +78,7 @@ const CycleStatus = (() => {
       ? `${text[3]} Next period around ${fmt(next.start)}.` : text[3];
 
     const btn = $id("quickLogBtn");
+    if (!btn) return;   // only on the Period page
     btn.hidden = !!data.days[today]?.period;
     btn.textContent = s.phase === "period" ? "Still on my period today" : "My period started today";
   }
@@ -92,13 +93,6 @@ const CycleStatus = (() => {
     } catch {
       $id("statusMain").textContent = "Couldn't load";
     }
-    $id("quickLogBtn").onclick = async () => {
-      try {
-        render(await jsonPost("/api/cycle/periods/", { add: [today], today }), today);
-      } catch {
-        $id("statusSub").textContent = "Couldn't save, try again";
-      }
-    };
   }
 
   if ($id("cycleStatus") && !$id("cycleGrid")) startAlone();

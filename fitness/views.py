@@ -21,7 +21,7 @@ from django.utils import timezone
 from django.utils.timezone import localdate
 from django.views.decorators.http import require_GET, require_POST
 
-from . import burn, foods, health_sync, openreps, reminders, topics
+from . import burn, foods, groups, health_sync, openreps, reminders, search, topics
 from .utils import get_daily_goal, profile_complete
 from .models import (
     MealEntry, DailyGoal, DailySummary, set_day_steps, update_today_summary,
@@ -1088,6 +1088,21 @@ def community(request):
     })
 
 @login_required
+@require_GET
+def api_community_search(request):
+    """Topics, group chats and challenges with these words. The posts come from api_posts."""
+    typed = search.words(request.GET.get('q', ''))
+    # A group is found by its #tag or description. Its messages are private and never searched.
+    by_tag = ChatGroup.objects.filter(tag__contains=''.join(typed)) if typed else ChatGroup.objects.none()
+    chats = by_tag | search.matching(ChatGroup.objects.all(), typed, 'tag', 'description')
+    challenges = search.matching(Challenge.objects.select_related('creator'), typed, 'title', 'description')
+    return JsonResponse({
+        'topics': search.find_topics(typed),
+        'groups': groups.list_json(request.user, chats, search.SHOWN)[:search.SHOWN],
+        'challenges': [_serialize_challenge(c, request.user) for c in challenges[:search.SHOWN]],
+    })
+
+@login_required
 def api_posts(request):
     if request.method == 'POST':
         content = request.POST.get('content', '').strip()
@@ -1103,6 +1118,8 @@ def api_posts(request):
     qs = Post.objects.select_related('user', 'user__profile').prefetch_related('likes', 'comments')
     if tag := request.GET.get('tag'):
         qs = topics.about(qs, tag)
+    if query := request.GET.get('q', '').strip():
+        qs = search.posts(qs, search.words(query))
     total = qs.count()
     posts = qs[offset:offset + limit]
     return JsonResponse({
