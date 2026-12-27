@@ -843,6 +843,7 @@ def api_get_workout(request, id):
             "equipment": ex.equipment,
             "media_url": guide.get("animation", ""),   # saved links may be the old photos
             "instructions": guide.get("instructions", []),
+            "timed": guide.get("timed", False),   # a hold, like a plank
             "sets": _sets(ex),
             "lifts": lifts.get(ex.name, []),
         })

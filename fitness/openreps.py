@@ -19,7 +19,8 @@ def media(external_id):
 
 
 def guides_by_name(names):
-    """{exercise name: its animation and instructions}, for exercises saved in workouts."""
+    """{exercise name: its animation, instructions and whether it is a hold}, for exercises saved in workouts."""
     from .models import CustomExercise
-    found = CustomExercise.objects.filter(name__in=names).values_list("name", "external_id", "instructions")
-    return {name: {"animation": media(external_id)["animation"], "instructions": steps} for name, external_id, steps in found}
+    found = CustomExercise.objects.filter(name__in=names).values_list("name", "external_id", "instructions", "force")
+    return {name: {"animation": media(external_id)["animation"], "instructions": steps, "timed": force == "static"}
+            for name, external_id, steps, force in found}

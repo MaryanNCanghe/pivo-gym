@@ -54,6 +54,7 @@ function addExercise(index) {
       target: ex.target,
       media_url: ex.animation,
       instructions: ex.instructions,
+      timed: ex.timed,
       sets
     });
     renderSelectedExercises();
@@ -113,6 +114,7 @@ function renderSelectedExercises() {
         `).join("")}
       </ul>
       <button type="button" class="add-set-btn" onclick="addSet(${i})">Add set</button>
+      <button type="button" class="guide-more" aria-label="${isTimed(ex) ? "Use reps" : "Use timer"} for ${esc(ex.name)}" onclick="switchTimer(${i})">${isTimed(ex) ? "Use reps" : "Use timer"}</button>
       <div class="exercise-guide"${ex.seen ? "" : " hidden"}>${ex.seen ? guideHTML(ex) : ""}</div>
     </li>
   `).join("");
@@ -124,10 +126,24 @@ function toggleAdded(i, eye) {
   toggleGuide(eye.closest(".exercise-item").querySelector(".exercise-guide"), eye, exercises[i]);
 }
 
+const REPS_SET = { reps: 12, reps_max: 0, minutes: 0, weight_value: 0, weight_unit: "kg" };
+const TIMED_SET = { reps: 0, reps_max: 0, minutes: 0.5, weight_value: 0, weight_unit: "kg", timed: true };
+
+// Holds like a plank are timed; an exercise with sets goes by what they are
+const isTimed = ex => ex.sets.length ? ex.sets.some(s => s.minutes || s.timed) : Boolean(ex.timed);
+
+// Between reps and a timer. What was there before comes back when it is switched again.
+function switchTimer(i) {
+  const ex = exercises[i], timed = !isTimed(ex);
+  ex.timed = timed;
+  ex.sets = ex.sets.map(s => s.other || { ...(timed ? TIMED_SET : REPS_SET), other: s });
+  renderSelectedExercises();
+}
+
 // A new set starts as a copy of the last one
 function addSet(i) {
   const sets = exercises[i].sets;
-  sets.push(sets.length ? { ...sets[sets.length - 1] } : { reps: 12, reps_max: 0, minutes: 0, weight_value: 0, weight_unit: "kg" });
+  sets.push(sets.length ? { ...sets[sets.length - 1] } : { ...(exercises[i].timed ? TIMED_SET : REPS_SET) });
   renderSelectedExercises();
 }
 
@@ -175,6 +191,7 @@ async function loadWorkout(id) {
       target: ex.target,
       media_url: ex.media_url,
       instructions: ex.instructions,
+      timed: ex.timed,
       sets: ex.sets || []
     }));
 
@@ -235,7 +252,7 @@ document.addEventListener("DOMContentLoaded", () => {
         : `/api/workouts/save/`;
 
       try {
-        await jsonPost(url, { name, days, exercises });
+        await jsonPost(url, { name, days, exercises: exercises.map(ex => ({ ...ex, sets: ex.sets.map(({ other, ...s }) => s) })) });
       } catch {
         alert("Could not save. Please try again.");
         return;

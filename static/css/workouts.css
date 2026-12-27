@@ -1269,7 +1269,7 @@
 .builder .add-set-btn { background: var(--oat); color: #b0126a; font-size: .8rem; min-height: 38px; }
 .builder .add-set-btn:hover { background: var(--dusk); }
 .builder #save-workout-btn { border-radius: 999px; font-size: .92rem; min-height: 46px; padding: 0; }
-.builder .exercise-credit { font-size: .7rem; margin-top: 1.25rem; }
+.builder .exercise-credit { margin-top: 1.25rem; }
 
 @media (max-width: 640px) {
   .builder .card { border: 0; box-shadow: none; padding: 0; }   /* no box inside a box: more room */

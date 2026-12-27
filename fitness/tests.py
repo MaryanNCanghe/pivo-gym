@@ -955,6 +955,15 @@ class ProgressTests(PivoTestCase):
         sets = self.client.get(f"/api/workouts/get/{self.workout()}/").json()["exercises"][0]["sets"]
         self.assertEqual([(s["reps"], s["reps_max"]) for s in sets], [(8, 12), (8, 0)])
 
+    def test_holds_are_timed(self):
+        call_command("seed_exercises")
+        body = {"name": "Core", "days": ["Mon"], "exercises": [
+            {"name": "Plank", "sets": [{"reps": 0, "minutes": 0.75}]}, {"name": "Barbell Squat", "sets": [{"reps": 8}]}]}
+        pk = self.post_json("/api/workouts/save/", body).json()["id"]
+        plank, squat = self.client.get(f"/api/workouts/get/{pk}/").json()["exercises"]
+        self.assertEqual((plank["timed"], squat["timed"]), (True, False))
+        self.assertEqual(plank["sets"][0]["minutes"], 0.75)
+
     def test_new_weights_are_kept(self):
         pk = self.workout()
         Workout.objects.filter(pk=pk).update(created_at=timezone.now() - timedelta(days=7))

@@ -441,5 +441,5 @@ main > .section:has(> .flat-page) { background: none; border: 0; box-shadow: non
 
 /* OpenReps credit and pink filter, see _openreps.html */
 .exercise-filter { position: absolute; }
-.exercise-credit { margin: 2rem 0 0; text-align: center; font-size: .8rem; color: var(--muted); }
+.exercise-credit { margin: 1rem 0 0; text-align: center; font-size: .62rem; color: var(--muted); }
 .exercise-credit a { color: var(--olive); text-decoration: underline; }
