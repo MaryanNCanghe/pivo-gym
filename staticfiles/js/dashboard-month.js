@@ -1,9 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
-  loadMonthlyChart();
+  loadMonth();
   initWeightEdit();
 });
 
-let monthlyChart = null;
+const charts = {};
 
 function initWeightEdit() {
   const el = id => document.getElementById(id);
@@ -19,6 +19,9 @@ function initWeightEdit() {
   el("weightEdit").addEventListener("click", () => {
     const current = el("weightValue").textContent.trim();
     el("weightInput").value = current === "--" ? "" : current;
+    // Her own day, not the one in Greenwich
+    const now = new Date();
+    el("weightDay").value = el("weightDay").max = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     toggle(true);
     el("weightInput").select();
   });
@@ -37,7 +40,7 @@ function initWeightEdit() {
           "Content-Type": "application/json",
           "X-CSRFToken": document.cookie.match(/csrftoken=([^;]+)/)?.[1] || "",
         },
-        body: JSON.stringify({ weight: el("weightInput").value.trim() }),
+        body: JSON.stringify({ weight: el("weightInput").value.trim(), date: el("weightDay").value === el("weightDay").max ? "" : el("weightDay").value })   // the server knows today,
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not save. Please try again.");
@@ -45,12 +48,7 @@ function initWeightEdit() {
       el("weightValue").textContent = data.weight;
       toggle(false);
       el("weightEdit").focus();
-
-      const line = monthlyChart?.data.datasets.find(d => d.label === "Weight");
-      if (line) {
-        line.data[line.data.length - 1] = data.weight;   // today; the days before keep theirs
-        monthlyChart.update();
-      }
+      loadMonth();
     } catch (err) {
       el("weightError").textContent = err.message;
     }
@@ -59,7 +57,6 @@ function initWeightEdit() {
 
 function showAverageWorkout(data) {
   const el = id => document.getElementById(id);
-  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   if (!data.sessions) return;
 
   const total = `${plural(data.sessions, "session")} on ${plural(data.workoutDays, "day")} (last 30 days)`;
@@ -84,110 +81,105 @@ function showBurned(data) {
   el("burned-month").textContent = active > data.burnedToday + steps ? "From Apple Health" : `Workouts ${data.burnedToday.toLocaleString()} · Steps ${steps.toLocaleString()}`;
 }
 
-async function loadMonthlyChart() {
+const kg = n => `${+n.toFixed(1)} kg`;
+const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+
+/* One chart for each thing, each with its own scale */
+function draw(id, days, dataset, y, tip, extra = []) {
+  charts[id]?.destroy();
+  charts[id] = new Chart(document.getElementById(id), {
+    type: dataset.type,
+    data: { labels: days, datasets: [dataset, ...extra] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 500 },
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "#fff", titleColor: "#3d1535", bodyColor: "#3d1535", borderColor: "#f5c6dc", borderWidth: 1,
+          displayColors: false,
+          filter: item => item.datasetIndex === 0,
+          callbacks: { label: item => tip(item.raw, item.dataIndex) },
+        },
+      },
+      scales: {
+        y: { border: { display: false }, grid: { color: "#f9e6ef" }, ...y, ticks: { color: "#9e6882", maxTicksLimit: 4, ...y.ticks } },
+        x: { grid: { display: false }, ticks: { color: "#9e6882", maxRotation: 0, autoSkip: true, maxTicksLimit: 5 } },
+      },
+    },
+  });
+}
+
+function showWeight(data, days) {
+  const el = id => document.getElementById(id);
+  const entered = data.weighed.filter(v => v !== null);
+  const now = entered.at(-1) ?? data.weight.at(-1);
+  if (!now) {
+    el("monthWeightNote").textContent = "Add your weight above to start.";
+    return;
+  }
+  const change = entered.length > 1 ? +(now - entered[0]).toFixed(1) : 0;
+  const since = days[data.weighed.findIndex(v => v !== null)];
+  el("monthWeight").textContent = kg(now);
+  el("monthWeightNote").textContent =
+    entered.length < 2 ? "Add your weight on another day to see it go up or down."
+    : change ? `${change > 0 ? "▲ Up" : "▼ Down"} ${kg(Math.abs(change))} since ${since}`
+    : `Same as on ${since}`;
+  if (typeof Chart === "undefined") return;
+
+  const line = [...data.weighed];
+  line[line.length - 1] ??= now;   // the line goes on until today
+  const known = line.filter(v => v !== null);
+  draw("weightChart", days, {
+    type: "line", data: line, spanGaps: true, borderColor: "#e91e8c", borderWidth: 2, tension: 0,
+    pointRadius: data.weighed.map((v, i) => v !== null || (known.length === 1 && i === line.length - 1) ? 4 : 0), pointHoverRadius: 6,
+    pointBackgroundColor: "#e91e8c", pointBorderColor: "#fff", pointBorderWidth: 2, clip: 8,
+  }, {
+    // Close around her weights, so half a kilo can be seen
+    suggestedMin: Math.floor(Math.min(...known) - 1), suggestedMax: Math.ceil(Math.max(...known) + 1),
+    ticks: { callback: v => kg(v) },
+  }, kg);
+}
+
+function showMonth(data) {
+  const el = id => document.getElementById(id);
+  const [y, m, d] = data.start.split("-").map(Number);
+  const days = data.labels.map((_, i) => new Date(y, m - 1, d + i).toLocaleDateString("en", { month: "short", day: "numeric" }));
+  const bar = { type: "bar", backgroundColor: "#e91e8c", borderRadius: { topLeft: 4, topRight: 4 }, categoryPercentage: 1, barPercentage: .75 };
+
+  showWeight(data, days);
+
+  el("monthWorkouts").textContent = plural(data.workoutDays, "workout day");
+  el("monthWorkoutsNote").textContent = data.minutes ? `${plural(data.minutes, "minute")} in total`
+    : data.workoutDays ? "Tap Start Session when you train to see your minutes" : "Your next workout will show here.";
+
+  const walked = data.steps.filter(n => n > 0);
+  const goal = Number(el("steps-count").dataset.goal);
+  const reached = data.steps.filter(n => n >= goal).length;
+  el("monthSteps").textContent = walked.length ? `${Math.round(walked.reduce((a, b) => a + b) / walked.length).toLocaleString()} a day` : "No steps yet";
+  el("monthStepsNote").textContent = walked.length ? `Dashed line: your goal of ${goal.toLocaleString()}, reached on ${plural(reached, "day")}` : "Your steps will show here.";
+
+  if (typeof Chart === "undefined") return;
+  // A day marked complete without the timer has no minutes, and still gets a small bar
+  draw("workoutsChart", days, { ...bar, data: data.workouts.map(v => v || null), minBarLength: 8 },
+    { min: 0, suggestedMax: 30, ticks: { callback: v => `${v} min` } },
+    v => v > 1 ? plural(v, "minute") : "Workout done");
+  draw("stepsChart", days, { ...bar, data: data.steps.map(v => v || null) },
+    { min: 0, suggestedMax: goal, ticks: { callback: v => v >= 1000 ? `${v / 1000}k` : v } },
+    v => plural(v, "step"),
+    [{ type: "line", data: days.map(() => goal), borderColor: "#9e6882", borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 0 }]);
+}
+
+async function loadMonth() {
   try {
     const res = await fetch("/api/dashboard/month/", { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     showAverageWorkout(data);
     showBurned(data);
-    if (typeof Chart === "undefined") return;
-
-    const canvas = document.getElementById("dashboardChart");
-    if (!canvas) return;
-
-    monthlyChart = new Chart(canvas.getContext("2d"), {
-      type: "bar",
-      data: {
-        labels: data.labels,
-        datasets: [
-          {
-            type: "line",
-            label: "Workout (min)",
-            data: data.workouts,
-            borderColor: "#e91e8c",
-            backgroundColor: "rgba(233,30,140,0.12)",
-            borderWidth: 2.5,
-            tension: 0.4,
-            pointRadius: data.workouts.map(v => v > 0 ? 3 : 0),
-            pointBackgroundColor: "#e91e8c",
-            fill: true,
-            yAxisID: "yWork"
-          },
-          {
-            type: "line",
-            label: "Steps",
-            data: data.steps,
-            borderColor: "#f04aa0",
-            backgroundColor: "rgba(240,74,160,0.07)",
-            borderWidth: 2,
-            tension: 0.35,
-            pointRadius: 0,
-            yAxisID: "ySteps"
-          },
-          {
-            type: "line",
-            label: "Weight",
-            data: data.weight,
-            borderColor: "#b98ea7",
-            borderWidth: 1.8,
-            borderDash: [4, 4],
-            tension: 0.3,
-            pointRadius: 0,
-            yAxisID: "yWeight"
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: "index", intersect: false },
-        plugins: {
-          legend: {
-            position: "bottom",
-            labels: { usePointStyle: true, boxWidth: 6, padding: 12 }
-          },
-          tooltip: {
-            backgroundColor: "#fff",
-            titleColor: "#333",
-            bodyColor: "#333",
-            borderColor: "#f5c6dc",
-            borderWidth: 1,
-            callbacks: {
-              label: function(ctx) {
-                if (ctx.dataset.label === "Workout (min)") {
-                  return ctx.raw > 0 ? `Workout: ${ctx.raw} min` : "";
-                }
-                if (ctx.dataset.label === "Steps") {
-                  return `Steps: ${ctx.raw.toLocaleString()}`;
-                }
-                if (ctx.dataset.label === "Weight") {
-                  return `Weight: ${ctx.raw} kg`;
-                }
-              }
-            }
-          }
-        },
-        scales: {
-          yWork: {
-            position: "left",
-            min: 0,
-            grid: { color: "rgba(0,0,0,0.04)" },
-            ticks: { color: "#e91e8c", callback: v => v ? `${v}m` : "" },
-            title: { display: true, text: "Workout (min)", color: "#e91e8c", font: { size: 11 } }
-          },
-          ySteps: {
-            display: false
-          },
-          yWeight: {
-            display: false
-          },
-          x: {
-            grid: { display: false },
-            ticks: { color: "#9a958f", maxRotation: 0, autoSkip: true, maxTicksLimit: 10 }
-          }
-        }
-      }
-    });
+    showMonth(data);
   } catch (err) {
     console.error("Chart error:", err);
   }

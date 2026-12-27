@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if user.is_authenticated %} class="fixed-page"{% endif %}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -29,7 +29,7 @@
   {% block head %}{% endblock %}
 </head>
 
-<body>
+<body{% if user.is_authenticated %} class="has-bottom-nav"{% endif %}>
 
 <div class="app-scroll" id="appScroll">
 {% if user.is_authenticated %}

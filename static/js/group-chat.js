@@ -133,8 +133,8 @@
     $id("groupEmpty").hidden = shown.size > 0;
   }
 
-  // On a phone the page scrolls inside #appScroll, see the bottom bar in pivo.css
-  const scroller = () => matchMedia("(max-width: 767px)").matches ? $id("appScroll") : document.documentElement;
+  // On phones and tablets the page scrolls inside #appScroll, see the bottom bar in pivo.css
+  const scroller = () => matchMedia("(max-width: 767px), (pointer: coarse)").matches ? $id("appScroll") : document.documentElement;
   const atBottom = () => { const s = scroller(); return s.clientHeight + s.scrollTop >= s.scrollHeight - 120; };
   const toBottom = () => scroller().scrollTo(0, scroller().scrollHeight);
   // While a message is being sent, the newest known id may skip over someone else's

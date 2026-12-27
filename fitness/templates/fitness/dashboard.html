@@ -49,6 +49,7 @@
     </div>
     <form id="weightForm" class="weight-form" hidden novalidate>
       <input id="weightInput" class="form-control" type="text" inputmode="decimal" autocomplete="off" aria-label="Weight in kg">
+      <label class="weight-day">Day <input id="weightDay" class="form-control" type="date"></label>
       <button type="submit" class="btn-primary-min">Save</button>
       <button type="button" id="weightCancel" class="btn-outline-min">Cancel</button>
     </form>
@@ -71,11 +72,29 @@
 
 </div>
 
-<section class="card mt-4 p-3">
-  <h3 class="mb-3">Monthly Progress</h3>
+<section class="month mt-4">
+  <h2>Monthly progress</h2>
+  <p class="text-muted-pivo">Your last 30 days. Tap a chart to see a day.</p>
 
-  <div style="height:300px;">
-    <canvas id="dashboardChart"></canvas>
+  <div class="month-grid">
+    <article class="card month-card">
+      <h3>Weight</h3>
+      <p class="month-value" id="monthWeight">—</p>
+      <p class="month-note" id="monthWeightNote"></p>
+      <div class="month-chart"><canvas id="weightChart" role="img" aria-labelledby="monthWeight monthWeightNote"></canvas></div>
+    </article>
+    <article class="card month-card">
+      <h3>Workouts</h3>
+      <p class="month-value" id="monthWorkouts">—</p>
+      <p class="month-note" id="monthWorkoutsNote"></p>
+      <div class="month-chart"><canvas id="workoutsChart" role="img" aria-labelledby="monthWorkouts monthWorkoutsNote"></canvas></div>
+    </article>
+    <article class="card month-card">
+      <h3>Steps</h3>
+      <p class="month-value" id="monthSteps">—</p>
+      <p class="month-note" id="monthStepsNote"></p>
+      <div class="month-chart"><canvas id="stepsChart" role="img" aria-labelledby="monthSteps monthStepsNote"></canvas></div>
+    </article>
   </div>
 </section>
 

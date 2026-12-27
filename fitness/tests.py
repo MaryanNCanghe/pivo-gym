@@ -988,6 +988,22 @@ class ProgressTests(PivoTestCase):
         self.assertEqual((len(line), line[0], line[-2], line[-1]), (30, 62, 62, 60.5))
         self.assertContains(self.client.get("/profile/"), "(-1.5)")
 
+    def test_first_weight_change_keeps_the_old_weight(self):
+        today = timezone.localdate()
+        day = lambda n: (today - timedelta(days=n)).isoformat()
+        User.objects.filter(pk=self.user.pk).update(date_joined=timezone.now() - timedelta(days=5))
+        Profile.objects.update_or_create(user=self.user, defaults={"weight": 60})
+        points = lambda: [p for p in self.client.get("/api/dashboard/month/").json()["weighed"] if p]
+        self.post_json("/api/profile/weight/", {"weight": 58})
+        self.assertEqual(points(), [60, 58])
+        # A day before fills in the history, the current weight stays
+        self.assertEqual(self.post_json("/api/profile/weight/", {"weight": 59, "date": day(2)}).json()["weight"], 58)
+        self.assertEqual(points(), [60, 59, 58])
+        self.post_json("/api/profile/weight/", {"weight": 63, "date": day(50)})
+        self.assertEqual(points(), [63, 60, 59, 58])
+        for bad in (day(-3), "soon", 5):
+            self.assertEqual(self.post_json("/api/profile/weight/", {"weight": 58, "date": bad}).status_code, 400)
+
     def test_delete_account(self):
         self.workout()
         StoredFile.objects.create(name="me.jpg", data="")

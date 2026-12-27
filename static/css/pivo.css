@@ -280,68 +280,75 @@ main > .section:has(> .flat-page) { background: none; border: 0; box-shadow: non
    Mobile Bottom Navbar
    ========================= */
 
+/* Pinned to the screen on every page and every screen size. Never hide it or let it scroll. */
+.has-bottom-nav { --bar: calc(60px + env(safe-area-inset-bottom, 0px)); padding-bottom: var(--bar); }
+
 .bottom-nav {
-  display: none;
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 990;   /* under pop-ups and the side menu */
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  height: 60px;
+  height: calc(60px + env(safe-area-inset-bottom, 0px));
+  padding: 0 14px env(safe-area-inset-bottom, 0px);
+  background: #fff;
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(0,0,0,0.06);
+  touch-action: none;   /* dragging the bar must not drag the page */
 }
 
-@media (max-width: 767px) {
-  .bottom-nav {
-    display: flex;
-    flex: none;
-    position: relative;
-    z-index: 1000;
-    background: #fff;
-    border-top: 1px solid var(--border);
-    box-shadow: 0 -4px 16px rgba(0,0,0,0.06);
-    height: 60px;
-    align-items: stretch;
-    padding-bottom: env(safe-area-inset-bottom, 0);
-    padding-left: max(env(safe-area-inset-left, 0px), 14px);
-    padding-right: max(env(safe-area-inset-right, 0px), 14px);
-  }
+.bottom-nav-item {
+  flex: 1;
+  max-width: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.65rem;
+  font-weight: 600;
+  transition: color 0.15s;
+  padding: 6px 0;
+}
 
-  .bottom-nav-item {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    color: var(--muted);
-    text-decoration: none;
-    font-size: 0.65rem;
-    font-weight: 600;
-    transition: color 0.15s;
-    padding: 6px 0;
-  }
+.bottom-nav-item:hover,
+.bottom-nav-item.active {
+  color: var(--olive);
+}
 
-  .bottom-nav-item:hover,
-  .bottom-nav-item.active {
-    color: var(--olive);
-  }
+.bottom-nav-item svg {
+  width: 20px;
+  height: 20px;
+}
 
-  .bottom-nav-item svg {
-    width: 20px;
-    height: 20px;
-  }
+.bottom-nav-item span {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height .18s ease, opacity .15s ease;
+}
 
-  .bottom-nav-item span {
-    max-height: 0;
-    opacity: 0;
-    overflow: hidden;
-    transition: max-height .18s ease, opacity .15s ease;
-  }
+.bottom-nav-item.active span {
+  max-height: 14px;
+  opacity: 1;
+}
 
-  .bottom-nav-item.active span {
-    max-height: 14px;
-    opacity: 1;
+/* On phones and tablets only .app-scroll moves. If the page itself could scroll, Safari's own
+   toolbar would open and close and take the bar with it. Same condition in group-chat.js. */
+@media (max-width: 767px), (pointer: coarse) {
+  .fixed-page, .has-bottom-nav { height: 100%; overflow: hidden; }
+  .has-bottom-nav { padding-bottom: 0; }
+  .has-bottom-nav > .app-scroll {
+    height: calc(100% - var(--bar));
+    overflow: hidden auto;
+    overscroll-behavior: contain;
   }
-
-  /* The page scrolls inside .app-scroll and the bar sits below it. A fixed bar moves on iPhones
-     when Safari's own toolbar opens and closes, or when the page can be dragged. */
-  html:has(.bottom-nav) { overflow: hidden; }
-  body:has(> .bottom-nav) { display: flex; flex-direction: column; height: auto; inset: 0; overflow: hidden; position: fixed; }
-  body:has(> .bottom-nav) > .app-scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 }
 
 /* =========================

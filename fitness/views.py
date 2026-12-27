@@ -14,6 +14,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.http import (
     HttpRequest, HttpResponse, JsonResponse, HttpResponseBadRequest
 )
@@ -161,14 +162,27 @@ def delete_account(request: HttpRequest) -> HttpResponse:
 @require_POST
 def api_update_weight(request: HttpRequest) -> JsonResponse:
     try:
-        weight = round(_number(_json_object(request).get("weight"), maximum=500), 1)
+        data = _json_object(request)
+        weight = round(_number(data.get("weight"), maximum=500), 1)
         if weight < 20:
             raise ValueError
     except ValueError:
         return JsonResponse({"error": "Enter a weight between 20 and 500 kg."}, status=400)
-    Profile.objects.update_or_create(user=request.user, defaults={"weight": weight})
-    progress.record_weight(request.user, weight)
-    return JsonResponse({"weight": weight})
+    today = timezone.localdate()
+    try:
+        day = datetime.strptime(data.get("date") or today.isoformat(), "%Y-%m-%d").date()
+        if not today - timedelta(days=3650) <= day <= today:
+            raise ValueError
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Choose today or a day before."}, status=400)
+    with transaction.atomic():
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        progress.record_weight(request.user, weight, before=profile.weight, date=day)
+        # An older day fills in the history, and leaves the current weight alone
+        if day == today or not profile.weight:
+            profile.weight = weight
+            profile.save(update_fields=["weight"])
+    return JsonResponse({"weight": profile.weight})
 
 @login_required
 @require_POST
@@ -332,7 +346,7 @@ def questions(request: HttpRequest) -> HttpResponse:
         with transaction.atomic():
             profile.save()
             if profile.weight != old_weight:
-                progress.record_weight(request.user, profile.weight)
+                progress.record_weight(request.user, profile.weight, before=old_weight)
             if first_time:   # only once, so a deleted plan does not come back
                 starter_plan.add_for(request.user)
         return redirect("profile")
@@ -380,6 +394,7 @@ def steps(request: HttpRequest) -> HttpResponse:
     })
 
 @login_required
+@ensure_csrf_cookie   # the weight is saved without a form of its own
 def dashboard(request: HttpRequest) -> HttpResponse:
     return render(request, "fitness/dashboard.html", {
         **steps_context(request.user),
@@ -1409,6 +1424,9 @@ def api_dashboard_month(request):
         "steps": steps,
         "workouts": workouts,
         "weight": weight,
+        "weighed": progress.weight_points(user, start, 30),
+        "start": start.isoformat(),
+        "minutes": sum(session_duration_map.values()),
         "avgPerSession": round(minutes / len(timed)) if timed else 0,
         "avgPerDay": round(minutes / timed_days) if timed else 0,
         "sessions": len(all_sessions),

@@ -6,9 +6,15 @@ from django.utils import timezone
 from .models import LiftLog, WeightEntry
 
 
-def record_weight(user, kg):
-    """Keep today's body weight. A second change on the same day replaces the first."""
-    WeightEntry.objects.update_or_create(user=user, date=timezone.localdate(), defaults={"kg": kg})
+def record_weight(user, kg, before=None, date=None):
+    """Keep the body weight of a day, today if not given. A second change for the same day replaces the first.
+    `before` is the weight in the profile until now."""
+    date = date or timezone.localdate()
+    joined = timezone.localdate(user.date_joined)
+    if before and before != kg and joined < date and not WeightEntry.objects.filter(user=user).exists():
+        # The weight she began with, so the first change has something to compare with
+        WeightEntry.objects.create(user=user, date=joined, kg=before)
+    WeightEntry.objects.update_or_create(user=user, date=date, defaults={"kg": kg})
 
 
 def weight_by_day(user, start, days, now):
@@ -20,6 +26,15 @@ def weight_by_day(user, start, days, now):
             known, rest = rest[0][1], rest[1:]
         line.append(known)
     return line
+
+
+def weight_points(user, start, days):
+    """The body weight on the days it was entered, None on the others. The first day also gets the last one before it."""
+    entries = dict(WeightEntry.objects.filter(user=user).order_by("date").values_list("date", "kg"))
+    points = [entries.get(start + timedelta(days=i)) for i in range(days)]
+    if points[0] is None:
+        points[0] = next((kg for day, kg in reversed(entries.items()) if day < start), None)
+    return points
 
 
 def weight_history(user, limit=8):
