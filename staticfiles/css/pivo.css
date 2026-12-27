@@ -170,6 +170,8 @@ a:hover { color: var(--fern); }
   padding: 2rem;
 }
 
+.fullpage-pink { background: linear-gradient(160deg, var(--ivory), var(--dusk)); }
+
 .form-container {
   width: 50%;
   max-width: 500px;
@@ -278,10 +280,8 @@ a:hover { color: var(--fern); }
 @media (max-width: 767px) {
   .bottom-nav {
     display: flex;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
+    flex: none;
+    position: relative;
     z-index: 1000;
     background: #fff;
     border-top: 1px solid var(--border);
@@ -330,9 +330,11 @@ a:hover { color: var(--fern); }
     opacity: 1;
   }
 
-  .main-with-bottom-nav {
-    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px) + 1rem);
-  }
+  /* The page scrolls inside .app-scroll and the bar sits below it. A fixed bar moves on iPhones
+     when Safari's own toolbar opens and closes, or when the page can be dragged. */
+  html:has(.bottom-nav) { overflow: hidden; }
+  body:has(> .bottom-nav) { display: flex; flex-direction: column; height: auto; inset: 0; overflow: hidden; position: fixed; }
+  body:has(> .bottom-nav) > .app-scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 }
 
 /* =========================
