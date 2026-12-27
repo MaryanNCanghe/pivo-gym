@@ -102,6 +102,13 @@ a:hover { color: var(--fern); }
   margin-bottom: 2rem;
 }
 
+/* Pages without one big box around everything, so the cards get the full width */
+main > .section:has(> .flat-page) { background: none; border: 0; box-shadow: none; padding: 0; }
+.flat-page { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
+.flat-page .section, .flat-page .recipe-book-link { margin: 0; padding: 1.1rem; }
+.flat-page .section > h3.card-title, .flat-page h3.card-title { font-size: 1.15rem; margin: 0 0 .75rem; text-align: left; }
+.flat-title { color: var(--pebble); font-size: 1.5rem; font-weight: 800; margin: 0; }
+
 /* Photo-backed containers (compound selector so it beats page-specific
    background rules loaded after this file, regardless of source order) */
 .banner.photo-banner,

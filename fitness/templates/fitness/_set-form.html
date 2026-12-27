@@ -19,6 +19,12 @@
       <button type="button" data-step="1" aria-label="More reps">+</button>
     </div>
     <div class="set-field" data-mode="reps">
+      <label for="set-reps-max">Up to <small>For a range like 8–12</small></label>
+      <button type="button" data-step="-1" aria-label="Lower top of the range">−</button>
+      <input id="set-reps-max" name="repsMax" type="number" inputmode="numeric" min="0" max="1000" value="0">
+      <button type="button" data-step="1" aria-label="Higher top of the range">+</button>
+    </div>
+    <div class="set-field" data-mode="reps">
       <label for="set-kg">Kg <small>0 = no weight</small></label>
       <button type="button" data-step="-1" aria-label="Less weight">−</button>
       <input id="set-kg" name="kg" type="number" inputmode="decimal" step="any" min="0" max="1000" value="0">

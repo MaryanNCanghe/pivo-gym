@@ -63,6 +63,50 @@ function toggleRow(id, i, eye) {
   toggleGuide(eye.closest(".exercise-row").querySelector(".exercise-guide"), eye, opened[id][i]);
 }
 
+const liftText = l => `${l.kg ? `${l.kg} kg × ` : ""}${l.reps} reps`;
+const liftDay = l => new Date(`${l.date}T12:00`).toLocaleDateString("en", { month: "short", day: "numeric" });
+
+// What was lifted last time, and a small form for today
+function liftsHTML(ex, id, i) {
+  const plan = ex.sets.find(s => !s.minutes);
+  if (!plan) return "";   // only timed sets
+  const [last, ...older] = ex.lifts;
+  const top = plan.reps_max || plan.reps;
+  return `
+    <p class="lift-last">${last ? `Last: <strong>${liftText(last)}</strong> (${liftDay(last)})` : "Nothing saved yet"}
+      ${last && last.kg && last.reps >= top ? `<span class="lift-up">Ready for more weight</span>` : ""}</p>
+    <form class="lift-form" onsubmit="saveLift(event, ${id}, ${i})" novalidate>
+      <input name="kg" type="number" inputmode="decimal" step="any" min="0" max="1000" value="${last ? last.kg : plan.weight_value}" aria-label="Kg for ${esc(ex.name)}"><span>kg</span>
+      <input name="reps" type="number" inputmode="numeric" min="1" max="1000" value="${last ? last.reps : plan.reps}" aria-label="Reps for ${esc(ex.name)}"><span>reps</span>
+      <button type="submit">Save</button>
+    </form>
+    <p class="lift-error" role="alert"></p>
+    ${older.length ? `<ul class="lift-older">${older.map(l => `<li>${liftDay(l)}: ${liftText(l)}</li>`).join("")}</ul>` : ""}`;
+}
+
+async function saveLift(e, id, i) {
+  e.preventDefault();
+  const form = e.target, box = form.closest(".lifts"), ex = opened[id][i];
+  const button = form.querySelector("button");
+  button.disabled = true;
+  box.querySelector(".lift-error").textContent = "";
+  try {
+    const res = await fetch("/api/lifts/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRFToken() },
+      body: JSON.stringify({ name: ex.name, kg: form.elements.kg.value, reps: form.elements.reps.value }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error);
+    ex.lifts = data.lifts;
+    box.innerHTML = liftsHTML(ex, id, i);
+    box.querySelector("button").textContent = "Saved ✓";
+  } catch (err) {
+    box.querySelector(".lift-error").textContent = err.message || "Could not save. Please try again.";
+    button.disabled = false;
+  }
+}
+
 async function toggleWorkout(id, btn) {
 
   const el = document.getElementById(`workout-expand-${id}`);
@@ -101,6 +145,8 @@ async function toggleWorkout(id, btn) {
                 </span>
               `).join("")}
             </div>
+
+            <div class="lifts">${liftsHTML(ex, id, i)}</div>
 
             <div class="exercise-guide" hidden></div>
 

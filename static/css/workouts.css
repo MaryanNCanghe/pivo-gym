@@ -8,12 +8,6 @@
    Layout
    ========================= */
 
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 2rem;
-}
-
 /* Full-width workout wrapper — no double container nesting */
 .workout-section {
   width: 100%;
@@ -1039,11 +1033,6 @@
 
 @media (max-width: 640px) {
 
-  .container {
-    padding: .75rem .5rem;
-    max-width: 100%;
-  }
-
   .card,
   .form-card,
   .wo-card {
@@ -1225,7 +1214,6 @@
 .goal-buttons .btn-secondary:disabled { background: var(--oat); border-color: var(--oat); color: var(--pebble); opacity: 1; }
 
 @media (max-width: 640px) {
-  .goal-card { padding: 1.25rem 1.1rem; }
   .goal-ring { flex-basis: 108px; height: 108px; }
   .goal-main { gap: 1rem; }
 }
@@ -1244,9 +1232,11 @@
 
 /* The saved workouts, on the Workouts page */
 .my-workouts h3 { color: var(--pebble); font-weight: 800; margin-bottom: .9rem; }
-.my-workouts .workout-card { box-shadow: none; padding: .8rem; }
+.my-workouts .workout-card { background: none; border: 0; border-radius: 0; border-top: 1px solid var(--border); box-shadow: none; margin: 0; padding: .8rem 0; transform: none; }
+.my-workouts .workout-card:last-child { padding-bottom: 0; }
 .my-workouts .workout-top { flex-wrap: wrap; gap: .6rem; }
-.my-workouts .workout-info h4 { font-weight: 700; }
+.my-workouts .workout-info { flex: 1; min-width: 0; }
+.my-workouts .workout-info h4 { font-weight: 700; overflow-wrap: anywhere; }
 .my-workouts .workout-actions > * { align-items: center; border-radius: 999px; display: flex; font-size: .82rem; font-weight: 600; min-height: 40px; padding: 0 .9rem; }
 
 /* Create / Edit Workout: small, calm text */
@@ -1298,3 +1288,19 @@
 .exercise-guide li { margin-bottom: .3rem; }
 
 .my-workouts-add { border-radius: 999px; flex: none; font-size: .85rem; min-height: 40px; padding: .55rem 1rem; }
+
+/* Links to other pages, one line each */
+.link-banners { display: grid; gap: .75rem; }
+.link-banners .section { align-items: center; display: flex; font-weight: 700; justify-content: space-between; min-height: 64px; }
+.link-banners span { font-size: 1.7rem; line-height: 1; }
+.flat-page .cards-grid { align-items: start; gap: .75rem; }
+.flat-page .cards-grid > * { min-width: 0; }
+
+/* The eye is closed until the exercise is shown; its steps start short */
+.ex-preview-btn .eye-open, .ex-preview-btn[aria-expanded="true"] .eye-closed { display: none; }
+.ex-preview-btn[aria-expanded="true"] .eye-open { display: block; }
+.guide-short li + li { display: none; }
+.guide-short span { -webkit-box-orient: vertical; -webkit-line-clamp: 2; display: -webkit-box; line-clamp: 2; overflow: hidden; }
+.guide-more { align-items: center; background: none; border: 0; color: #b0126a; display: flex; font-size: .85rem; font-weight: 700; gap: .25rem; margin: 0 auto; min-height: 44px; padding: 0 1rem; }
+.guide-more svg { transition: transform .15s; }
+.guide-more[aria-expanded="true"] svg { transform: rotate(180deg); }

@@ -1,0 +1,20 @@
+/* "Your workouts": what was lifted last time, under each exercise */
+.lifts { margin-top: .6rem; }
+.lift-last { color: var(--pebble); font-size: .88rem; margin: 0; }
+.lift-up { color: var(--olive); font-weight: 700; }
+.lift-form { align-items: center; display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.lift-form input { appearance: textfield; -moz-appearance: textfield; background: var(--ivory); border: 1px solid var(--border); border-radius: 12px; color: var(--ink); font-size: 16px; font-weight: 600; height: 44px; text-align: center; width: 70px; }
+.lift-form span { color: var(--muted); font-size: .85rem; margin-right: .3rem; }
+.lift-form button { background: var(--olive); border: 0; border-radius: 999px; color: #fff; font-weight: 700; min-height: 44px; padding: 0 1.2rem; }
+.lift-form button:disabled { opacity: .6; }
+.lift-older { color: var(--muted); font-size: .8rem; list-style: none; margin: .5rem 0 0; padding: 0; }
+.lift-error { color: #b3261e; font-size: .85rem; font-weight: 600; margin: .4rem 0 0; }
+.lift-error:empty { display: none; }
+.lifts .lift-last strong { display: inline; font-size: inherit; margin: 0; }
+.lift-up { display: block; }
+@media (max-width: 480px) {
+  .lift-form { gap: .35rem; }
+  .lift-form input { flex: 1; min-width: 48px; padding: 0; width: 48px; }
+  .lift-form span { margin-right: 0; }
+  .lift-form button { padding: 0 1rem; }
+}

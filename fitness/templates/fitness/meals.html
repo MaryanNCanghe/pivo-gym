@@ -15,32 +15,17 @@
 
 {% block body %}
 
-<section class="section">
-  <div class="d-flex" style="justify-content:space-between;align-items:center;">
-    <div>
-      <h1 class="card-title">Meals</h1>
-      <p class="text-muted-pivo">Daily nutrition tracking</p>
-    </div>
-
-    <div class="pivo-calendar">
-      <button id="prevDay">‹</button>
-      <input id="datePicker" type="date">
-      <button id="nextDay">›</button>
-    </div>
+<div class="flat-page meals-page">
+<header class="meals-head">
+  <h1 class="flat-title">Meals</h1>
+  <div class="pivo-calendar">
+    <button id="prevDay" aria-label="Previous day">‹</button>
+    <input id="datePicker" type="date" aria-label="Day">
+    <button id="nextDay" aria-label="Next day">›</button>
   </div>
+</header>
 
-  <div id="macroGoals" class="mt-3">
-    <label class="chip">Calories <input id="goal-cal" type="text"> kcal</label>
-    <label class="chip">Protein <input id="goal-pro" type="text"> g</label>
-    <label class="chip">Carbs <input id="goal-carb" type="text"> g</label>
-    <label class="chip">Fat <input id="goal-fat" type="text"> g</label>
-
-    <button id="save-goals" class="btn-primary-min">Save</button>
-    <span id="goals-saved" class="text-muted-pivo" hidden>Saved ✓</span>
-  </div>
-</section>
-
-<section class="section">
+<section class="section meals-today">
   <h3 class="card-title">Today</h3>
 
   <div class="chart-box">
@@ -59,6 +44,19 @@
     <div class="macro-row carbs"><span>Carbs</span><div class="bar"><div></div></div><small id="carb-left">0g</small></div>
     <div class="macro-row fat"><span>Fat</span><div class="bar"><div></div></div><small id="fat-left">0g</small></div>
   </div>
+
+  <details class="meals-goals">
+    <summary>Change my daily goals</summary>
+  <div id="macroGoals">
+    <label class="chip">Calories <input id="goal-cal" type="text"> kcal</label>
+    <label class="chip">Protein <input id="goal-pro" type="text"> g</label>
+    <label class="chip">Carbs <input id="goal-carb" type="text"> g</label>
+    <label class="chip">Fat <input id="goal-fat" type="text"> g</label>
+
+    <button id="save-goals" class="btn-primary-min">Save</button>
+    <span id="goals-saved" class="text-muted-pivo" hidden>Saved ✓</span>
+  </div>
+  </details>
 
 </section>
 
@@ -128,7 +126,7 @@
   </form>
 </section>
 
-<section class="section">
+<section class="section meals-logged">
   <div class="d-flex" style="justify-content:space-between;align-items:center;">
     <h3 class="card-title">Meals Logged</h3>
     <button id="resetDayBtn" class="btn-outline-min" style="font-size:.78rem;padding:.35rem .8rem;border-radius:20px;">Reset day</button>
@@ -144,4 +142,5 @@
   </table>
 </section>
 
+</div>
 {% endblock %}

@@ -47,6 +47,18 @@
 
 </section>
 
+{% if weights %}
+<section class="section">
+  <h3 class="card-title">Weight</h3>
+  <div class="kv mt-3">
+    {% for w in weights %}
+    <span class="key">{{ w.date|date:"M j, Y" }}</span>
+    <span class="val">{{ w.kg|floatformat:"-1" }} kg{% if w.change %} <span class="text-muted-pivo">({% if w.change > 0 %}+{% endif %}{{ w.change|floatformat:"-1" }})</span>{% endif %}</span>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <section class="section">
 
   <div class="d-flex" style="justify-content:space-between;align-items:center;margin-bottom:1rem;">
@@ -102,6 +114,8 @@
 </div>
 
 </section>
+
+<p class="text-center"><a href="{% url 'delete_account' %}" style="color:#b3261e;">Delete my account</a></p>
 
 <script>
   document.getElementById("avatarInput").addEventListener("change", function() {

@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% load static %}
+
+{% block title %}Delete account | Pivo{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{% static 'css/forms.css' %}">
+{% endblock %}
+
+{% block body %}
+<div class="details">
+  <h1>Delete your account?</h1>
+  <p>This deletes your profile, workouts, meals, cycle data, photos, posts and messages. It can't be undone.</p>
+
+  {% if message %}<p class="auth-error" role="alert">{{ message }}</p>{% endif %}
+
+  <form method="post" class="delete-account">
+    {% csrf_token %}
+    <label class="field">
+      <input id="password" name="password" type="password" placeholder=" " autocomplete="current-password" required>
+      <span>Your password</span>
+    </label>
+    <button class="pill-btn danger" type="submit">Delete my account</button>
+    <a class="details-cancel" href="{% url 'profile' %}">Keep my account</a>
+  </form>
+</div>
+{% endblock %}

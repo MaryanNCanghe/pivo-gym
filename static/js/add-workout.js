@@ -81,7 +81,7 @@ function setInput(i, si, field, value, unit) {
 
 function setInputs(s, i, si) {
   if (!s.minutes && !s.timed) {
-    return setInput(i, si, "reps", s.reps, "reps") + setInput(i, si, "weight_value", s.weight_value, esc(s.weight_unit || "kg"));
+    return setInput(i, si, "reps", s.reps, "to") + setInput(i, si, "reps_max", s.reps_max || s.reps, "reps") + setInput(i, si, "weight_value", s.weight_value, esc(s.weight_unit || "kg"));
   }
   s.timed = true;   // stays a timed set while its time is being changed
   const seconds = Math.round(s.minutes * 60);
@@ -134,7 +134,7 @@ function toggleSets(i) {
 // A new set starts as a copy of the last one
 function addSet(i) {
   const sets = exercises[i].sets;
-  sets.push(sets.length ? { ...sets[sets.length - 1] } : { reps: 12, minutes: 0, weight_value: 0, weight_unit: "kg" });
+  sets.push(sets.length ? { ...sets[sets.length - 1] } : { reps: 12, reps_max: 0, minutes: 0, weight_value: 0, weight_unit: "kg" });
   renderSelectedExercises();
 }
 

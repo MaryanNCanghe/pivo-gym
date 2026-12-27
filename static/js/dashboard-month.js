@@ -48,7 +48,7 @@ function initWeightEdit() {
 
       const line = monthlyChart?.data.datasets.find(d => d.label === "Weight");
       if (line) {
-        line.data = line.data.map(() => data.weight);
+        line.data[line.data.length - 1] = data.weight;   // today; the days before keep theirs
         monthlyChart.update();
       }
     } catch (err) {

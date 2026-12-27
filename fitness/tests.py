@@ -16,7 +16,7 @@ from . import foods, openreps
 from .cycle import analyse, usable_lengths
 from .models import (
     WorkoutSession, ChatGroup, GroupMessage, Challenge, Comment, CustomExercise, CycleDay, DailySummary, Fast, MealEntry, Notification, Post,
-    Profile, PushSubscription, Recipe, Reminder, StoredFile, Workout,
+    LiftLog, Profile, PushSubscription, Recipe, Reminder, StoredFile, WeightEntry, Workout,
 )
 
 
@@ -943,3 +943,57 @@ class StarterPlanTests(TestCase):
         self.assertContains(page, "Your details")
         self.assertContains(page, 'value="165"')
         self.assertContains(page, 'value="maintain" checked')
+
+
+class ProgressTests(PivoTestCase):
+    def workout(self):
+        body = {"name": "Leg day", "days": ["Mon"], "exercises": [{"name": "Barbell Squat", "sets": [
+            {"reps": 8, "reps_max": 12, "weight_value": 40}, {"reps": 8, "reps_max": 5}]}]}
+        return self.post_json("/api/workouts/save/", body).json()["id"]
+
+    def test_rep_ranges_are_saved(self):
+        sets = self.client.get(f"/api/workouts/get/{self.workout()}/").json()["exercises"][0]["sets"]
+        self.assertEqual([(s["reps"], s["reps_max"]) for s in sets], [(8, 12), (8, 0)])
+
+    def test_lifts_show_the_last_time(self):
+        pk = self.workout()
+        LiftLog.objects.create(user=self.user, name="Barbell Squat", date=timezone.localdate() - timedelta(days=7), kg=35, reps=8)
+        self.post_json("/api/lifts/", {"name": "Barbell Squat", "kg": 38, "reps": 8})
+        self.post_json("/api/lifts/", {"name": "Barbell Squat", "kg": "40", "reps": "12"})   # same day: replaces it
+        lifts = self.client.get(f"/api/workouts/get/{pk}/").json()["exercises"][0]["lifts"]
+        self.assertEqual([(x["kg"], x["reps"]) for x in lifts], [(40, 12), (35, 8)])
+        for bad in [{"name": "Barbell Squat", "kg": 5, "reps": 0}, {"name": "Barbell Squat", "kg": "x", "reps": 5}]:
+            self.assertEqual(self.post_json("/api/lifts/", bad).status_code, 400)
+        self.client.force_login(User.objects.create_user("other"))
+        self.assertEqual(self.post_json("/api/lifts/", {"name": "Barbell Squat", "kg": 1, "reps": 1}).status_code, 404)
+
+    def test_weight_history(self):
+        today = timezone.localdate()
+        WeightEntry.objects.create(user=self.user, date=today - timedelta(days=10), kg=62)
+        self.post_json("/api/profile/weight/", {"weight": 61})
+        self.post_json("/api/profile/weight/", {"weight": 60.5})
+        line = self.client.get("/api/dashboard/month/").json()["weight"]
+        self.assertEqual((len(line), line[0], line[-2], line[-1]), (30, 62, 62, 60.5))
+        self.assertContains(self.client.get("/profile/"), "(-1.5)")
+
+    def test_delete_account(self):
+        self.workout()
+        StoredFile.objects.create(name="me.jpg", data="")
+        Profile.objects.filter(user=self.user).update(avatar="me.jpg")
+        other = User.objects.create_user("other")
+        ChatGroup.objects.create(tag="run", creator=self.user)
+        self.assertEqual(self.client.get("/profile/delete/").status_code, 200)
+        self.assertContains(self.client.post("/profile/delete/", {"password": "no"}), "Nothing was deleted")
+        self.assertRedirects(self.client.post("/profile/delete/", {"password": "pass12345"}), "/login/")
+        self.assertEqual(list(User.objects.all()), [other])
+        self.assertFalse(Workout.objects.exists() or StoredFile.objects.exists())
+        self.assertTrue(ChatGroup.objects.exists())   # other people's messages stay
+
+    def test_weak_passwords_are_refused(self):
+        self.client.logout()
+        for password in ["1", "12345678901", "password1"]:
+            self.client.post("/register/", {"username": "eva", "email": "e@x.com", "password": password, "confirmation": password})
+            self.assertFalse(User.objects.filter(username="eva").exists())
+        good = "gym-rosa-2026"
+        self.client.post("/register/", {"username": "eva", "email": "e@x.com", "password": good, "confirmation": good})
+        self.assertTrue(User.objects.filter(username="eva").exists())

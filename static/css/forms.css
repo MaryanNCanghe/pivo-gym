@@ -69,6 +69,8 @@ main:has(> .section > .auth) { max-width: none; padding: 0 !important; }
 .field input:focus + span { color: var(--olive); }
 .field input:-webkit-autofill + span { transform: translateY(-1.55rem) scale(.8); }
 
+.field-help { color: var(--muted); font-size: .85rem; margin: -.4rem 0 0 1.25rem; }
+
 .pill-btn {
   background: var(--olive);
   border: 0;
@@ -99,7 +101,7 @@ main:has(> .section > .auth) { max-width: none; padding: 0 !important; }
 
 /* ---------- Your details: big numbers and a goal ---------- */
 .details { margin: 0 auto; max-width: 620px; }
-.details h1 { color: var(--ink); font-size: clamp(2rem, 7vw, 2.8rem); font-weight: 900; letter-spacing: -.03em; line-height: 1.05; margin: 0; }
+.details h1 { color: var(--ink); font-size: 1.6rem; font-weight: 900; letter-spacing: -.03em; line-height: 1.05; margin: 0; }
 .details > p { color: var(--muted); margin: .5rem 0 1.5rem; }
 .details form { display: grid; gap: 1.75rem; }
 .numbers { display: grid; gap: .75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -122,7 +124,7 @@ main:has(> .section > .auth) { max-width: none; padding: 0 !important; }
   background: none;
   border: 0;
   color: var(--olive);
-  font-size: clamp(1.9rem, 9vw, 2.8rem);
+  font-size: 1.5rem;
   font-weight: 900;
   letter-spacing: -.03em;
   line-height: 1.2;
@@ -136,7 +138,7 @@ main:has(> .section > .auth) { max-width: none; padding: 0 !important; }
 .numbers small { font-size: .9rem; font-weight: 500; }
 
 .goals { border: 0; display: grid; gap: .75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; min-width: 0; padding: 0; }
-.goals legend { float: none; color: var(--ink); font-size: 1.25rem; font-weight: 800; margin-bottom: .75rem; }
+.goals legend { float: none; color: var(--ink); font-size: 1.1rem; font-weight: 800; margin-bottom: .75rem; }
 .goals label {
   background: #fff;
   border-radius: 28px;
@@ -161,3 +163,9 @@ main:has(> .section > .auth) { max-width: none; padding: 0 !important; }
 .details-cancel { justify-self: center; margin-top: -1rem; }
 
 @media (prefers-reduced-motion: reduce) { .auth *, .details * { transition: none !important; } }
+
+/* ---------- Delete account ---------- */
+.details .auth-error { margin: 0 0 1rem; }
+.details .field input { background: #fff; }
+.pill-btn.danger { background: #b3261e; box-shadow: none; }
+.pill-btn.danger:hover { background: #8f1d17; }

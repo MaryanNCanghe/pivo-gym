@@ -11,6 +11,8 @@ from django.db.models import Q, Sum
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.http import (
     HttpRequest, HttpResponse, JsonResponse, HttpResponseBadRequest
@@ -22,7 +24,7 @@ from django.utils.timezone import localdate
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from . import burn, foods, groups, health_sync, openreps, reminders, search, starter_plan, topics
+from . import burn, foods, groups, health_sync, openreps, progress, reminders, search, starter_plan, topics
 from .utils import get_daily_goal, profile_complete
 from .models import (
     MealEntry, DailyGoal, DailySummary, Recipe, set_day_steps, update_today_summary,
@@ -108,6 +110,11 @@ def register(request: HttpRequest) -> HttpResponse:
             return render(request, "fitness/register.html", {**typed, "message": "Passwords must match."})
 
         try:
+            validate_password(password, User(username=username, email=email))
+        except ValidationError as e:
+            return render(request, "fitness/register.html", {**typed, "message": " ".join(e.messages)})
+
+        try:
             user = User.objects.create_user(username, email, password)
             user.save()
         except IntegrityError:
@@ -122,7 +129,33 @@ def register(request: HttpRequest) -> HttpResponse:
 def profile(request: HttpRequest) -> HttpResponse:
     from .models import ProgressPhoto
     photos = ProgressPhoto.objects.filter(user=request.user)
-    return render(request, "fitness/profile.html", {"photos": photos})
+    return render(request, "fitness/profile.html", {
+        "photos": photos,
+        "weights": progress.weight_history(request.user),
+    })
+
+
+@login_required
+def delete_account(request: HttpRequest) -> HttpResponse:
+    from django.contrib import messages
+    if request.method != "POST":
+        return render(request, "fitness/delete-account.html")
+    user = request.user
+    if not user.check_password(request.POST.get("password", "")):
+        return render(request, "fitness/delete-account.html", {"message": "Wrong password. Nothing was deleted."})
+    with transaction.atomic():
+        # Uploaded pictures are stored apart, so they do not go with their owner. Group pictures: see signals.py
+        pictures = [user.profile.avatar]
+        pictures += [p.photo for p in user.progressphoto_set.all()]
+        pictures += [p.image for p in user.posts.all()]
+        pictures += [r.image for r in Recipe.objects.filter(user=user)]
+        for picture in pictures:
+            if picture:
+                picture.delete(save=False)
+        User.objects.get(pk=user.pk).delete()
+    logout(request)
+    messages.success(request, "Your account and your data were deleted.")
+    return redirect("login")
 
 @login_required
 @require_POST
@@ -134,6 +167,7 @@ def api_update_weight(request: HttpRequest) -> JsonResponse:
     except ValueError:
         return JsonResponse({"error": "Enter a weight between 20 and 500 kg."}, status=400)
     Profile.objects.update_or_create(user=request.user, defaults={"weight": weight})
+    progress.record_weight(request.user, weight)
     return JsonResponse({"weight": weight})
 
 @login_required
@@ -281,7 +315,7 @@ def questions(request: HttpRequest) -> HttpResponse:
     profile, _ = Profile.objects.get_or_create(user=request.user)
     if request.method == "POST":
         from django.contrib import messages
-        from django.core.exceptions import ValidationError
+        old_weight = profile.weight
         first_time = not profile_complete(request.user)
         try:
             profile.age = _number(request.POST.get("age"), cast=int, maximum=120)
@@ -297,6 +331,8 @@ def questions(request: HttpRequest) -> HttpResponse:
             return redirect("questions")
         with transaction.atomic():
             profile.save()
+            if profile.weight != old_weight:
+                progress.record_weight(request.user, profile.weight)
             if first_time:   # only once, so a deleted plan does not come back
                 starter_plan.add_for(request.user)
         return redirect("profile")
@@ -708,9 +744,11 @@ def _save_exercise(workout, ex):
         media_url=ex.get("media_url") or "",
     )
     for s in ex.get("sets") or []:
+        reps, reps_max = (int(_set_number(s.get(field), 1000)) for field in ("reps", "reps_max"))
         ExerciseSet.objects.create(
             exercise=saved,
-            reps=int(_set_number(s.get("reps"), 1000)),
+            reps=reps,
+            reps_max=reps_max if reps_max > reps else 0,
             minutes=_set_number(s.get("minutes"), 600),
             weight_value=_set_number(s.get("weight_value"), 1000),
             weight_unit=str(s.get("weight_unit") or "kg")[:5],
@@ -718,7 +756,7 @@ def _save_exercise(workout, ex):
 
 
 def _sets(exercise):
-    return [{"reps": s.reps, "minutes": s.minutes, "weight_value": s.weight_value, "weight_unit": s.weight_unit}
+    return [{"reps": s.reps, "reps_max": s.reps_max, "minutes": s.minutes, "weight_value": s.weight_value, "weight_unit": s.weight_unit}
             for s in sorted(exercise.sets.all(), key=lambda s: s.id)]
 
 
@@ -790,7 +828,9 @@ def api_get_workout(request, id):
         return HttpResponseBadRequest("Not found")
 
     exercises = w.exercises.order_by("id").prefetch_related("sets")
-    guides = openreps.guides_by_name([ex.name for ex in exercises])
+    names = [ex.name for ex in exercises]
+    guides = openreps.guides_by_name(names)
+    lifts = progress.lifts_by_name(request.user, names)
     exs = []
     for ex in exercises:
         guide = guides.get(ex.name, {})
@@ -804,6 +844,7 @@ def api_get_workout(request, id):
             "media_url": guide.get("animation", ""),   # saved links may be the old photos
             "instructions": guide.get("instructions", []),
             "sets": _sets(ex),
+            "lifts": lifts.get(ex.name, []),
         })
 
     return JsonResponse({
@@ -1334,9 +1375,7 @@ def api_dashboard_month(request):
     labels = []
     steps = []
     workouts = []
-    weight = []
-
-    base_weight = float(user.profile.weight or 0)
+    weight = progress.weight_by_day(user, start, 30, float(user.profile.weight or 0))
 
     all_sessions = WorkoutSession.objects.filter(user=user, date__gte=start, date__lte=today).select_related("user__profile")
     session_duration_map = {}
@@ -1361,8 +1400,6 @@ def api_dashboard_month(request):
 
         dur = session_duration_map.get(day, 0)
         workouts.append(dur if dur else (1 if day in session_duration_map else 0))
-
-        weight.append(base_weight)
 
     return JsonResponse({
         "labels": labels,

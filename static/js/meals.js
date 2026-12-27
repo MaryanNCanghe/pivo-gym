@@ -118,7 +118,7 @@ mealsTable.prepend(tr);
 }
 
   document.getElementById("save-goals").onclick = async () => {
-    await fetch("/meals/goals/", {
+    const res = await fetch("/meals/goals/", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -131,6 +131,10 @@ mealsTable.prepend(tr);
         fat_g: Number(document.getElementById("goal-fat").value || 0)
       })
     });
+    if (!res.ok) { alert("Couldn't save your goals. Please try again."); return; }
+    const saved = document.getElementById("goals-saved");
+    saved.hidden = false;
+    setTimeout(() => { saved.hidden = true; }, 2500);
 
     loadDay(datePicker.value);
   };

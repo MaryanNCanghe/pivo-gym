@@ -436,3 +436,25 @@
 .recipe-book-text strong { display: block; font-weight: 800; color: var(--pebble); }
 .recipe-book-text small { font-size: .85rem; font-weight: 400; color: var(--muted); }
 .recipe-book-arrow { font-size: 1.8rem; line-height: 1; color: var(--olive); }
+
+/* ---------- Page layout ---------- */
+
+.meals-head { align-items: center; display: flex; gap: .75rem; justify-content: space-between; }
+.meals-page .pivo-calendar button { border-radius: 50%; height: 40px; width: 40px; }
+.meals-page .pivo-calendar input { background: #fff; border-radius: 999px; min-height: 40px; padding: 0 .8rem; }
+.meals-page .macro-remaining { margin-top: 1.25rem; }
+.meals-page .table-pivo { border-spacing: 0; margin-top: .25rem !important; }
+.meals-goals { border-top: 1px solid var(--border); margin-top: .9rem; }
+.meals-goals summary { color: #b0126a; cursor: pointer; font-size: .85rem; font-weight: 700; padding: .75rem 0 0; }
+.meals-goals #macroGoals { align-items: center; display: grid; grid-template-columns: 1fr 1fr; margin-top: .75rem; }
+.meals-goals #macroGoals .chip { min-height: 42px; }
+.meals-goals #macroGoals .chip input { flex: 1; min-width: 0; }
+.meals-goals #save-goals { background: var(--oat); min-height: 42px; }
+@media (min-width: 900px) {
+  .meals-page { align-items: start; grid-template-columns: 1fr 1fr; }
+  .meals-head, .meals-logged { grid-column: 1 / -1; }
+  .meals-today { grid-row: span 3; }
+}
+.meals-goals #save-goals { grid-column: 1 / -1; }
+.meals-goals #goals-saved { color: #1b7f45; font-weight: 700; grid-column: 1 / -1; margin: 0; text-align: center; }
+.meals-page .donut-center { height: 190px; width: 190px; }

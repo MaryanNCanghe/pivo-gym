@@ -15,7 +15,8 @@ function demoImage(animation, name) {
 function eyeButton(ex, onclick, open = false) {
   if (!(ex.media_url || ex.animation || ex.instructions?.length)) return "";
   return `<button type="button" class="ex-preview-btn" aria-expanded="${open}" aria-label="How to do ${esc(ex.name)}" onclick="${onclick}">
-    <svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg>
+    <svg class="eye-closed" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9s4 6 10 6 10-6 10-6"/><path d="M12 15v4M6 13.4l-2 3M18 13.4l2 3"/></svg>
+    <svg class="eye-open" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg>
   </button>`;
 }
 
@@ -23,7 +24,16 @@ function guideHTML(ex) {
   const animation = ex.media_url || ex.animation;
   const steps = ex.instructions || [];
   return (animation ? `<div class="ex-preview-media">${demoImage(animation, `How to do ${ex.name}`)}</div>` : "")
-    + (steps.length ? `<ol>${steps.map(step => `<li>${esc(step)}</li>`).join("")}</ol>` : "");
+    + (steps.length ? `<ol class="guide-short">${steps.map(step => `<li><span>${esc(step)}</span></li>`).join("")}</ol>` : "")
+    + (steps.length > 1 || steps[0]?.length > 90 ? `<button type="button" class="guide-more" aria-expanded="false" onclick="toggleSteps(this)"><span>Show all</span>
+      <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>` : "");
+}
+
+// The steps start as two lines of the first one; the arrow shows the rest
+function toggleSteps(button) {
+  const short = button.previousElementSibling.classList.toggle("guide-short");
+  button.setAttribute("aria-expanded", !short);
+  button.querySelector("span").textContent = short ? "Show all" : "Show less";
 }
 
 function toggleGuide(guide, eye, ex) {
@@ -38,7 +48,7 @@ function setText(s) {
     const time = [[Math.floor(seconds / 60), "min"], [seconds % 60, "sec"]];
     return time.filter(([n]) => n).map(part => part.join(" ")).join(" ");
   }
-  return `${s.reps} reps${s.weight_value ? ` · ${s.weight_value} ${s.weight_unit || "kg"}` : ""}`;
+  return `${s.reps}${s.reps_max > s.reps ? `–${s.reps_max}` : ""} reps${s.weight_value ? ` · ${s.weight_value} ${s.weight_unit || "kg"}` : ""}`;
 }
 
 // "3 × 12 reps · 20 kg", or each set when they differ
@@ -96,10 +106,11 @@ function readSets(form) {
   const number = name => Math.max(0, parseFloat(form.elements[name].value) || 0);
   const timed = form.elements.mode.value === "time";
   const set = timed
-    ? { reps: 0, minutes: number("min") + number("sec") / 60, weight_value: 0, weight_unit: "kg" }
-    : { reps: Math.round(number("reps")), minutes: 0, weight_value: number("kg"), weight_unit: "kg" };
+    ? { reps: 0, reps_max: 0, minutes: number("min") + number("sec") / 60, weight_value: 0, weight_unit: "kg" }
+    : { reps: Math.round(number("reps")), reps_max: Math.round(number("repsMax")), minutes: 0, weight_value: number("kg"), weight_unit: "kg" };
   if (timed && !set.minutes) throw new Error("Choose a time first.");
   if (!timed && !set.reps) throw new Error("Choose the reps first.");
+  if (set.reps_max <= set.reps) set.reps_max = 0;
   const count = Math.min(20, Math.max(1, Math.round(number("sets"))));
   return Array.from({ length: count }, () => ({ ...set }));
 }

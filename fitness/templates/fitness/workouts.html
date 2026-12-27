@@ -5,16 +5,15 @@
 
 {% block head %}
   <link rel="stylesheet" href="{% static 'css/workouts.css' %}">
+<link rel="stylesheet" href="{% static 'css/lifts.css' %}">
   <script src="{% static 'js/workouts.js' %}" defer></script>
   <script src="{% static 'js/workout-sets.js' %}" defer></script>
   <script src="{% static 'js/log-workout.js' %}" defer></script>
 {% endblock %}
 
 {% block body %}
-  <header class="page-header d-flex justify-content-between align-items-center mb-4">
-    <div class="logo h3 m-0">Workouts</div>
-  </header>
-
+<div class="flat-page">
+<h1 class="flat-title">Workouts</h1>
 
 <div class="cards-grid">
 
@@ -74,57 +73,14 @@
     <div id="workout-list"></div>
   </section>
 
-  <section class="section photo-banner" style="--photo:url('https://images.pexels.com/photos/4397833/pexels-photo-4397833.jpeg?auto=compress&cs=tinysrgb&w=800')">
-  <div class="d-flex justify-content-between align-items-center">
-        <h3 class="h5 m-0">Your workouts Dashboard</h3>
+  <nav class="link-banners" aria-label="More">
+    <a class="section photo-banner" href="{% url 'dashboard' %}" style="--photo:url('https://images.pexels.com/photos/4397833/pexels-photo-4397833.jpeg?auto=compress&cs=tinysrgb&w=800')">Your workouts Dashboard <span aria-hidden="true">›</span></a>
+    <a class="section photo-banner" href="{% url 'exercise_list' %}" style="--photo:url('https://images.pexels.com/photos/36433432/pexels-photo-36433432.jpeg?auto=compress&cs=tinysrgb&w=800')">Exercise Library <span aria-hidden="true">›</span></a>
+    <a class="section photo-banner" href="{% url 'recipes' %}" style="--photo:url('https://images.pexels.com/photos/5217970/pexels-photo-5217970.jpeg?auto=compress&cs=tinysrgb&w=800')">Check our Book recipes <span aria-hidden="true">›</span></a>
+  </nav>
 
-        <a href="{% url 'dashboard' %}">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M8 5l7 7-7 7"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"/>
-          </svg>
-        </a>
-      </div>
-
-      <div id="workouts-list" class="cards-list mt-3"></div>
-    </section>
-
-    <section class="section photo-banner" style="--photo:url('https://images.pexels.com/photos/36433432/pexels-photo-36433432.jpeg?auto=compress&cs=tinysrgb&w=800')">
-  <div class="d-flex justify-content-between align-items-center">
-        <h3 class="h5 m-0">Exercise Library</h3>
-
-        <a href="{% url 'exercise_list' %}">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M8 5l7 7-7 7"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"/>
-          </svg>
-        </a>
-      </div>
-    </section>
-     <section class="section photo-banner" style="--photo:url('https://images.pexels.com/photos/5217970/pexels-photo-5217970.jpeg?auto=compress&cs=tinysrgb&w=800')">
-  <div class="d-flex justify-content-between align-items-center">
-        <h3 class="h5 m-0">Check our Book recipes</h3>
-
-        <a href="{% url 'recipes' %}">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M8 5l7 7-7 7"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"/>
-          </svg>
-        </a>
-      </div>
-    </section>
-
-
-  </div>
+</div>
 
 {% include "fitness/_openreps.html" %}
+</div>
 {% endblock %}

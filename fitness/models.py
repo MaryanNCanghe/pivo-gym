@@ -188,6 +188,7 @@ class WorkoutExercise(models.Model):
 class ExerciseSet(models.Model):
     exercise = models.ForeignKey(WorkoutExercise, related_name="sets", on_delete=models.CASCADE)
     reps = models.IntegerField(default=0)
+    reps_max = models.PositiveIntegerField(default=0)   # the top of a range like 8–12; 0 when there is none
     minutes = models.FloatField(default=0)
     weight_value = models.FloatField(default=0)
     weight_unit = models.CharField(max_length=5, default="kg")
@@ -459,6 +460,28 @@ class GroupMessage(models.Model):
 
     class Meta:
         ordering = ["id"]
+
+
+class WeightEntry(models.Model):
+    """The body weight on a day."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    date = models.DateField()
+    kg = models.FloatField()
+
+    class Meta:
+        unique_together = ("user", "date")
+
+
+class LiftLog(models.Model):
+    """The best set of an exercise on a day. Kept by name, as editing a workout makes its exercises anew."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    name = models.CharField(max_length=120)
+    date = models.DateField()
+    kg = models.FloatField(default=0)
+    reps = models.PositiveIntegerField()
+
+    class Meta:
+        unique_together = ("user", "name", "date")
 
 
 class Fast(models.Model):
