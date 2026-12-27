@@ -955,17 +955,20 @@ class ProgressTests(PivoTestCase):
         sets = self.client.get(f"/api/workouts/get/{self.workout()}/").json()["exercises"][0]["sets"]
         self.assertEqual([(s["reps"], s["reps_max"]) for s in sets], [(8, 12), (8, 0)])
 
-    def test_lifts_show_the_last_time(self):
+    def test_new_weights_are_kept(self):
         pk = self.workout()
-        LiftLog.objects.create(user=self.user, name="Barbell Squat", date=timezone.localdate() - timedelta(days=7), kg=35, reps=8)
-        self.post_json("/api/lifts/", {"name": "Barbell Squat", "kg": 38, "reps": 8})
-        self.post_json("/api/lifts/", {"name": "Barbell Squat", "kg": "40", "reps": "12"})   # same day: replaces it
-        lifts = self.client.get(f"/api/workouts/get/{pk}/").json()["exercises"][0]["lifts"]
-        self.assertEqual([(x["kg"], x["reps"]) for x in lifts], [(40, 12), (35, 8)])
-        for bad in [{"name": "Barbell Squat", "kg": 5, "reps": 0}, {"name": "Barbell Squat", "kg": "x", "reps": 5}]:
-            self.assertEqual(self.post_json("/api/lifts/", bad).status_code, 400)
-        self.client.force_login(User.objects.create_user("other"))
-        self.assertEqual(self.post_json("/api/lifts/", {"name": "Barbell Squat", "kg": 1, "reps": 1}).status_code, 404)
+        Workout.objects.filter(pk=pk).update(created_at=timezone.now() - timedelta(days=7))
+        def save(kg, sets=3):
+            body = {"name": "Leg day", "days": ["Mon"], "exercises": [
+                {"name": "Barbell Squat", "sets": [{"reps": 8, "weight_value": kg}] * sets}]}
+            self.assertEqual(self.post_json(f"/api/workouts/update/{pk}/", body).status_code, 200)
+            ex = self.client.get(f"/api/workouts/get/{pk}/").json()["exercises"][0]
+            self.assertEqual(len(ex["sets"]), sets)
+            return [x["kg"] for x in ex["lifts"]]
+        self.assertEqual(save(40, sets=5), [])          # same weight, more sets
+        self.assertEqual(save(42.5), [42.5, 40])        # keeps the one it began with
+        self.assertEqual(save(45, sets=4), [45, 40])    # same day: replaces today's
+        self.assertEqual(save(0), [45, 40])
 
     def test_weight_history(self):
         today = timezone.localdate()

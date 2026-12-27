@@ -960,9 +960,11 @@ def api_update_workout(request, id):
         w.name = name[:120]
         w.days = days
         w.save()
+        weights = progress.heaviest_sets(w)
         w.exercises.all().delete()
         for ex in exercises:
             _save_exercise(w, ex)
+        progress.record_lifts(w, weights)
 
     return JsonResponse({"ok": True, "id": w.id})
 

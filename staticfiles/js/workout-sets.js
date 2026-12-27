@@ -22,20 +22,25 @@ function eyeButton(ex, onclick, open = false) {
   </button>`;
 }
 
+const SHORT = 80;   // letters of the first step that show before "View more"
+const shorten = text => text.length > SHORT ? `${text.slice(0, SHORT).replace(/[\s.,;:]+\S*$/, "")}…` : text;
+
 function guideHTML(ex) {
   const animation = ex.media_url || ex.animation;
   const steps = ex.instructions || [];
   return (animation ? `<div class="ex-preview-media">${demoImage(animation, `How to do ${ex.name}`)}</div>` : "")
-    + (steps.length ? `<ol class="guide-short">${steps.map(step => `<li><span>${esc(step)}</span></li>`).join("")}</ol>` : "")
-    + (steps.length > 1 || steps[0]?.length > 90 ? `<button type="button" class="guide-more" aria-expanded="false" onclick="toggleSteps(this)"><span>Show all</span>
-      <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>` : "");
+    + (steps.length ? `<p class="guide-short">${esc(shorten(steps[0]))}</p><ol hidden>${steps.map(step => `<li>${esc(step)}</li>`).join("")}</ol>` : "")
+    + (steps.length > 1 || steps[0]?.length > SHORT ? `<button type="button" class="guide-more" aria-expanded="false" onclick="toggleSteps(this)">View more</button>` : "");
 }
 
-// The steps start as two lines of the first one; the arrow shows the rest
+// The steps start as the beginning of the first one; "View more" shows them all
 function toggleSteps(button) {
-  const short = button.previousElementSibling.classList.toggle("guide-short");
+  const all = button.previousElementSibling;
+  const short = !all.hidden;
+  all.hidden = short;
+  all.previousElementSibling.hidden = !short;
   button.setAttribute("aria-expanded", !short);
-  button.querySelector("span").textContent = short ? "Show all" : "Show less";
+  button.textContent = short ? "View more" : "View less";
 }
 
 // Slides the exercise open or closed while the eye does the same. A second tap on the way turns it around.

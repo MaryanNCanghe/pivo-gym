@@ -101,11 +101,9 @@ function renderSelectedExercises() {
         </div>
         <div class="exercise-actions">
           ${eyeButton(ex, `toggleAdded(${i}, this)`, ex.seen)}
-          <button type="button" aria-expanded="${Boolean(ex.open)}" onclick="toggleSets(${i})">${ex.open ? "Done" : "Edit"}</button>
           <button type="button" class="remove-ex-btn" aria-label="Remove ${esc(ex.name)}" onclick="removeExercise(${i})">✕</button>
         </div>
       </div>
-      ${ex.open ? `
       <ul class="exercise-sets">
         ${ex.sets.map((s, si) => `
           <li>
@@ -114,7 +112,7 @@ function renderSelectedExercises() {
           </li>
         `).join("")}
       </ul>
-      <button type="button" class="add-set-btn" onclick="addSet(${i})">Add set</button>` : ""}
+      <button type="button" class="add-set-btn" onclick="addSet(${i})">Add set</button>
       <div class="exercise-guide"${ex.seen ? "" : " hidden"}>${ex.seen ? guideHTML(ex) : ""}</div>
     </li>
   `).join("");
@@ -124,11 +122,6 @@ function renderSelectedExercises() {
 function toggleAdded(i, eye) {
   exercises[i].seen = !exercises[i].seen;   // stays open while the sets are changed
   toggleGuide(eye.closest(".exercise-item").querySelector(".exercise-guide"), eye, exercises[i]);
-}
-
-function toggleSets(i) {
-  exercises[i].open = !exercises[i].open;
-  renderSelectedExercises();
 }
 
 // A new set starts as a copy of the last one

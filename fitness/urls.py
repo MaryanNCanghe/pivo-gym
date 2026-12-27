@@ -1,6 +1,6 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
-from . import cycle_views, fasting, groups, health_sync, progress, reminders, views, visits
+from . import cycle_views, fasting, groups, health_sync, reminders, views, visits
 
 urlpatterns = [
     path("", views.index, name="index"),
@@ -26,7 +26,6 @@ urlpatterns = [
 
     path("profile/", views.profile, name="profile"),
     path("profile/delete/", views.delete_account, name="delete_account"),
-    path("api/lifts/", progress.log_lift, name="log_lift"),
     path("api/profile/weight/", views.api_update_weight, name="api_update_weight"),
     path("profile/avatar/", views.upload_avatar, name="upload_avatar"),
     path("profile/progress/add/", views.upload_progress_photo, name="upload_progress_photo"),

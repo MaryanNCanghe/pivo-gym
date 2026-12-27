@@ -473,7 +473,7 @@ class WeightEntry(models.Model):
 
 
 class LiftLog(models.Model):
-    """The best set of an exercise on a day. Kept by name, as editing a workout makes its exercises anew."""
+    """The heaviest set of an exercise, from the day its weight changed. Kept by name, as editing a workout makes its exercises anew."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     name = models.CharField(max_length=120)
     date = models.DateField()

@@ -1,12 +1,9 @@
 """What changes over time: the weights lifted in each exercise, and the body weight."""
 from datetime import timedelta
 
-from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
 
-from .models import LiftLog, WeightEntry, WorkoutExercise
+from .models import LiftLog, WeightEntry
 
 
 def record_weight(user, kg):
@@ -33,31 +30,36 @@ def weight_history(user, limit=8):
     return entries[:limit]
 
 
-def lifts_by_name(user, names, limit=5):
-    """{exercise name: its newest logs first}"""
+def heaviest_sets(workout):
+    """{exercise name: (kg, reps) of its heaviest set}, for the exercises done with a weight."""
     found = {}
-    for log in LiftLog.objects.filter(user=user, name__in=names).order_by("-date"):
-        logs = found.setdefault(log.name, [])
-        if len(logs) < limit:
-            logs.append({"date": log.date.isoformat(), "kg": log.kg, "reps": log.reps})
+    for ex in workout.exercises.prefetch_related("sets"):
+        best = max(((s.weight_value, s.reps) for s in ex.sets.all() if s.weight_value and s.reps), default=None)
+        if best:
+            found[ex.name] = max(best, found.get(ex.name, best))
     return found
 
 
-@login_required
-@require_POST
-def log_lift(request):
-    from .views import _json_object, _number
-    try:
-        data = _json_object(request)
-        name = str(data.get("name") or "")
-        kg = round(_number(data.get("kg"), maximum=1000), 2)
-        reps = _number(data.get("reps"), cast=int, maximum=1000)
-        if not reps:
-            raise ValueError("Enter how many reps you did.")
-    except ValueError as e:
-        return JsonResponse({"error": str(e)}, status=400)
-    if not WorkoutExercise.objects.filter(workout__user=request.user, name=name).exists():
-        return JsonResponse({"error": "This exercise is not in your workouts."}, status=404)
-    LiftLog.objects.update_or_create(
-        user=request.user, name=name, date=timezone.localdate(), defaults={"kg": kg, "reps": reps})
-    return JsonResponse({"lifts": lifts_by_name(request.user, [name])[name]})
+def record_lifts(workout, before):
+    """Keep the new weights of a workout that was just edited. `before` is its heaviest_sets() until then."""
+    today = timezone.localdate()
+    started = timezone.localdate(workout.created_at)
+    for name, (kg, reps) in heaviest_sets(workout).items():
+        old = before.get(name)
+        if old and old[0] == kg:
+            continue
+        logs = LiftLog.objects.filter(user=workout.user, name=name)
+        if old and started < today and not logs.exists():
+            # The weight it began with, so the first change has something to compare with
+            LiftLog.objects.create(user=workout.user, name=name, date=started, kg=old[0], reps=old[1])
+        logs.update_or_create(user=workout.user, name=name, date=today, defaults={"kg": kg, "reps": reps})
+
+
+def lifts_by_name(user, names, limit=4):
+    """{exercise name: its newest weights first}"""
+    found = {}
+    for log in LiftLog.objects.filter(user=user, name__in=names, kg__gt=0).order_by("-date"):
+        logs = found.setdefault(log.name, [])
+        if len(logs) < limit:
+            logs.append({"date": log.date.isoformat(), "kg": log.kg})
+    return found
