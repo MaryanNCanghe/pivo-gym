@@ -1,4 +1,4 @@
-/* The Macros card on the home page. */
+/* The Macros and Reminders cards on the home page. */
 (async () => {
   "use strict";
   const COLOURS = { protein: "#e91e8c", carbs: "#f8bbd9", fat: "#9c27b0" };
@@ -22,5 +22,33 @@
     if (total) document.getElementById("macros-ring").style.setProperty("--ring", `conic-gradient(${parts})`);
   } catch (err) {
     console.error("Macros error:", err);
+  }
+})();
+
+(async () => {
+  "use strict";
+  const ICONS = { workout: "💪", medication: "💊", water: "💧" };
+  const SHOWN = 3;
+  const list = document.getElementById("todayList"), note = document.getElementById("todayNote");
+  try {
+    const res = await fetch("/api/reminders/today/", { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    const { items } = await res.json();
+    list.replaceChildren(...items.slice(0, SHOWN).map(item => {
+      const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+      const icon = make("span", item.done ? "✅" : ICONS[item.kind]);
+      icon.ariaHidden = "true";
+      const text = document.createElement("div");
+      text.append(make("b", item.name), make("small", item.done ? "Done" : item.time || "Today"));
+      const row = make("li", "");
+      row.className = item.done ? "done" : "";
+      row.append(icon, text);
+      return row;
+    }));
+    const more = items.length - SHOWN;
+    note.textContent = !items.length ? "Nothing for today. Tap to add a reminder." : more > 0 ? `+${more} more` : "";
+  } catch (err) {
+    note.textContent = "Couldn't load your reminders.";
+    console.error("Reminders error:", err);
   }
 })();

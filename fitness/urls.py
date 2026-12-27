@@ -67,6 +67,7 @@ urlpatterns = [
 
     path("reminders/", reminders.page, name="reminders"),
     path("api/reminders/", reminders.list_reminders, name="api_reminders"),
+    path("api/reminders/today/", reminders.today, name="reminders_today"),
     path("api/reminders/save/", reminders.save_reminder, name="save_reminder"),
     path("api/reminders/<int:pk>/delete/", reminders.delete_reminder, name="delete_reminder"),
     path("api/reminders/<int:pk>/done/", reminders.done, name="reminder_done"),

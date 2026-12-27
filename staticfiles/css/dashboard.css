@@ -4,12 +4,6 @@
 
 /* ---------- Layout ---------- */
 
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -26,55 +20,14 @@
   box-shadow: var(--shadow-soft);
 }
 
-.stat-card h4 {
-  font-size: 0.9rem;
-  color: var(--muted);
-  margin-bottom: 6px;
-}
-
-.stat-card div {
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: var(--pebble);
-}
-
-.avg-days { display: block; margin-top: .35rem; }
-
-/* ---------- Steps ---------- */
-
-#steps-count {
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--pebble);
-}
-
-.progress {
-  width: 100%;
-  height: 6px;
-  border-radius: 6px;
-  background: #eee;
-  margin-top: 8px;
-  overflow: hidden;
-}
-
-#steps-progress {
-  height: 100%;
-  width: 0%;
-  background: var(--fern);
-  transition: width 0.3s ease;
-}
-
-.stat-card .macro-row { font-size: .8rem; font-weight: 400; }
-
 /* ---------- Chart ---------- */
 
-.month h2 { margin: 0; font-size: 1.35rem; }
-.month-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin-top: .75rem; }
-.month-card { min-width: 0; }
+.month-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 12px; margin-top: .75rem; }
+.month-card { display: flex; flex-direction: column; min-width: 0; }
 .month-card h3 { margin: 0; color: var(--muted); font-size: .9rem; }
 .month-value { margin: 0; color: var(--pebble); font-size: 1.6rem; font-weight: 800; line-height: 1.3; }
 .month-note { margin: 0; color: var(--muted); font-size: .85rem; }
-.month-chart { position: relative; height: 170px; margin-top: .75rem; }
+.month-chart { position: relative; height: 170px; margin-top: auto; padding-top: .75rem; }
 
 /* ---------- Nutrition ---------- */
 
@@ -211,7 +164,6 @@
 /* ---------- Responsive ---------- */
 
 @media (max-width: 768px) {
-  .stats-grid,
   .grid-2 {
     grid-template-columns: 1fr;
   }

@@ -40,7 +40,8 @@ function initWeightEdit() {
           "Content-Type": "application/json",
           "X-CSRFToken": document.cookie.match(/csrftoken=([^;]+)/)?.[1] || "",
         },
-        body: JSON.stringify({ weight: el("weightInput").value.trim(), date: el("weightDay").value === el("weightDay").max ? "" : el("weightDay").value })   // the server knows today,
+        // No date means today, which the server knows
+        body: JSON.stringify({ weight: el("weightInput").value.trim(), date: el("weightDay").value === el("weightDay").max ? "" : el("weightDay").value }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not save. Please try again.");
@@ -53,32 +54,6 @@ function initWeightEdit() {
       el("weightError").textContent = err.message;
     }
   });
-}
-
-function showAverageWorkout(data) {
-  const el = id => document.getElementById(id);
-  if (!data.sessions) return;
-
-  const total = `${plural(data.sessions, "session")} on ${plural(data.workoutDays, "day")} (last 30 days)`;
-  if (data.avgPerSession) {
-    el("avg-workout-duration").textContent = `${data.avgPerSession} min`;
-    el("avg-workout-unit").textContent = `about ${data.burnedPerSession.toLocaleString()} kcal per session`;
-    el("avg-workout-days").textContent = `${data.avgPerDay} min per workout day · ${total}`;
-  } else {
-    // Days were marked complete without the timer, so there are no minutes to average
-    el("avg-workout-duration").textContent = plural(data.workoutDays, "day");
-    el("avg-workout-unit").textContent = "marked in the last 30 days";
-    el("avg-workout-days").textContent = "Tap Start Session when you train to see your minutes";
-  }
-}
-
-function showBurned(data) {
-  const el = id => document.getElementById(id);
-  const steps = Math.round(Number(el("steps-count").dataset.steps) * el("steps-kcal").dataset.perStep);
-  // Apple Health may already include the workouts and the steps, so never add them to it
-  const active = Number(el("steps-kcal").dataset.active);
-  el("burned-today").textContent = `${Math.max(active, data.burnedToday + steps).toLocaleString()} kcal`;
-  el("burned-month").textContent = active > data.burnedToday + steps ? "From Apple Health" : `Workouts ${data.burnedToday.toLocaleString()} · Steps ${steps.toLocaleString()}`;
 }
 
 const kg = n => `${+n.toFixed(1)} kg`;
@@ -122,7 +97,6 @@ function showWeight(data, days) {
   }
   const change = entered.length > 1 ? +(now - entered[0]).toFixed(1) : 0;
   const since = days[data.weighed.findIndex(v => v !== null)];
-  el("monthWeight").textContent = kg(now);
   el("monthWeightNote").textContent =
     entered.length < 2 ? "Add your weight on another day to see it go up or down."
     : change ? `${change > 0 ? "▲ Up" : "▼ Down"} ${kg(Math.abs(change))} since ${since}`
@@ -152,14 +126,20 @@ function showMonth(data) {
   showWeight(data, days);
 
   el("monthWorkouts").textContent = plural(data.workoutDays, "workout day");
-  el("monthWorkoutsNote").textContent = data.minutes ? `${plural(data.minutes, "minute")} in total`
+  el("monthWorkoutsNote").textContent = data.minutes ? `About ${plural(data.avgPerSession, "minute")} each time, ${data.minutes.toLocaleString()} in total`
     : data.workoutDays ? "Tap Start Session when you train to see your minutes" : "Your next workout will show here.";
 
   const walked = data.steps.filter(n => n > 0);
-  const goal = Number(el("steps-count").dataset.goal);
+  const goal = Number(el("stepsChart").dataset.goal);
   const reached = data.steps.filter(n => n >= goal).length;
-  el("monthSteps").textContent = walked.length ? `${Math.round(walked.reduce((a, b) => a + b) / walked.length).toLocaleString()} a day` : "No steps yet";
-  el("monthStepsNote").textContent = walked.length ? `Dashed line: your goal of ${goal.toLocaleString()}, reached on ${plural(reached, "day")}` : "Your steps will show here.";
+  const average = Math.round(walked.reduce((a, b) => a + b, 0) / walked.length);
+  el("monthSteps").textContent = `${data.steps.at(-1).toLocaleString()} today`;
+  el("monthStepsNote").textContent = walked.length ? `${average.toLocaleString()} a day on average. Dashed line: your goal of ${goal.toLocaleString()}, reached on ${plural(reached, "day")}` : "Your steps will show here.";
+
+  const { workouts, steps, total } = data.burnedToday;
+  el("monthBurned").textContent = `${total.toLocaleString()} kcal today`;
+  el("monthBurnedNote").textContent = total > workouts + steps ? "From Apple Health"
+    : `Workouts ${workouts.toLocaleString()}, steps ${steps.toLocaleString()}. Estimated from your minutes and weight.`;
 
   if (typeof Chart === "undefined") return;
   // A day marked complete without the timer has no minutes, and still gets a small bar
@@ -170,6 +150,8 @@ function showMonth(data) {
     { min: 0, suggestedMax: goal, ticks: { callback: v => v >= 1000 ? `${v / 1000}k` : v } },
     v => plural(v, "step"),
     [{ type: "line", data: days.map(() => goal), borderColor: "#9e6882", borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 0 }]);
+  draw("burnedChart", days, { ...bar, data: data.burned.map(v => v || null) },
+    { min: 0, suggestedMax: 200, ticks: { callback: v => `${v} kcal` } }, v => `${v.toLocaleString()} kcal`);
 }
 
 async function loadMonth() {
@@ -177,8 +159,6 @@ async function loadMonth() {
     const res = await fetch("/api/dashboard/month/", { cache: "no-store" });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
-    showAverageWorkout(data);
-    showBurned(data);
     showMonth(data);
   } catch (err) {
     console.error("Chart error:", err);

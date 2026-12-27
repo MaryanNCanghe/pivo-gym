@@ -373,7 +373,6 @@ def index(request: HttpRequest) -> HttpResponse:
         return redirect("questions")
 
     return render(request, "fitness/index.html", {
-        "recipe_count": Recipe.objects.filter(Q(user=request.user) | Q(saved_by=request.user)).distinct().count(),
         **steps_context(request.user),
         **health_sync.page_context(request),
     })
@@ -1405,16 +1404,21 @@ def api_dashboard_month(request):
     # Days completed without the timer are counted, but say nothing about minutes
     timed = [s for s in all_sessions if s.duration_minutes > 0]
     minutes = sum(s.duration_minutes for s in timed)
-    timed_days = len({s.date for s in timed})
     burned = [(s.date, burn.session_calories(s)) for s in timed]
 
-    steps_by_day = dict(DailySummary.objects.filter(
-        user=user, date__gte=start, date__lte=today).values_list("date", "steps"))
+    summaries = {s.date: s for s in DailySummary.objects.filter(user=user, date__gte=start, date__lte=today)}
+    burned_by_day = []
+    per_step = burn.per_step(user)
     for i in range(30):
         day = start + timedelta(days=i)
         labels.append(day.strftime("%d"))
 
-        steps.append(steps_by_day.get(day, 0))
+        summary = summaries.get(day)
+        steps.append(summary.steps if summary else 0)
+        from_workouts = sum(kcal for date, kcal in burned if date == day)
+        from_steps = round(steps[-1] * per_step)
+        # Apple Health may include the workouts and steps, so never add them to it
+        burned_by_day.append(max(summary.active_calories if summary else 0, from_workouts + from_steps))
 
         dur = session_duration_map.get(day, 0)
         workouts.append(dur if dur else (1 if day in session_duration_map else 0))
@@ -1426,11 +1430,10 @@ def api_dashboard_month(request):
         "weight": weight,
         "weighed": progress.weight_points(user, start, 30),
         "start": start.isoformat(),
-        "minutes": sum(session_duration_map.values()),
+        "minutes": minutes,
         "avgPerSession": round(minutes / len(timed)) if timed else 0,
-        "avgPerDay": round(minutes / timed_days) if timed else 0,
-        "sessions": len(all_sessions),
-        "burnedToday": sum(kcal for day, kcal in burned if day == today),
-        "burnedPerSession": round(sum(kcal for _, kcal in burned) / len(burned)) if burned else 0,
+        "burned": burned_by_day,
+        # The loop above ends with today
+        "burnedToday": {"workouts": from_workouts, "steps": from_steps, "total": burned_by_day[-1]},
         "workoutDays": len(session_duration_map),
     })

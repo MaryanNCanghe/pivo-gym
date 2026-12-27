@@ -302,7 +302,8 @@ main > .section:has(> .flat-page) { background: none; border: 0; box-shadow: non
 }
 
 .bottom-nav-item {
-  flex: 1;
+  flex: 1 1 0;   /* equal widths, whatever the label */
+  min-width: 0;
   max-width: 110px;
   display: flex;
   flex-direction: column;
@@ -327,15 +328,16 @@ main > .section:has(> .flat-page) { background: none; border: 0; box-shadow: non
   height: 20px;
 }
 
+/* The label always keeps its place, so every icon stays on the same line */
 .bottom-nav-item span {
-  max-height: 0;
+  height: 14px;
+  line-height: 14px;
   opacity: 0;
-  overflow: hidden;
-  transition: max-height .18s ease, opacity .15s ease;
+  white-space: nowrap;
+  transition: opacity .15s ease;
 }
 
 .bottom-nav-item.active span {
-  max-height: 14px;
   opacity: 1;
 }
 

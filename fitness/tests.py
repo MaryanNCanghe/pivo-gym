@@ -46,7 +46,8 @@ class PageTests(PivoTestCase):
 
     def test_dashboard_shows_todays_steps(self):
         self.post_json("/steps/add/", {"steps": 4321})
-        self.assertContains(self.client.get("/dashboard/"), 'data-steps="4321"')
+        self.assertEqual(self.client.get("/api/dashboard/month/").json()["steps"][-1], 4321)
+        self.assertContains(self.client.get("/dashboard/"), 'id="stepsChart" data-goal="10000"')
 
 
 class AccountTests(PivoTestCase):
@@ -188,7 +189,7 @@ class MealTests(PivoTestCase):
         self.post_json("/steps/add/", {"steps": 100})   # other changes to the day keep it
         self.sync(key, 6100)
         self.assertEqual(active(), 1312)
-        for page in ("/", "/steps/", "/dashboard/"):
+        for page in ("/", "/steps/"):
             self.assertContains(self.client.get(page), 'data-active="1312"')
 
     def test_shortcut_download(self):
@@ -265,7 +266,7 @@ class WorkoutTests(PivoTestCase):
         for days_ago, minutes in [(0, 30), (0, 60), (1, 30), (2, 0), (40, 200)]:
             WorkoutSession.objects.create(user=self.user, date=today - timedelta(days=days_ago), duration_minutes=minutes)
         data = self.client.get("/api/dashboard/month/").json()
-        self.assertEqual([data[k] for k in ("avgPerSession", "avgPerDay", "sessions", "workoutDays")], [40, 60, 4, 3])
+        self.assertEqual([data[k] for k in ("avgPerSession", "minutes", "workoutDays")], [40, 120, 3])
 
     def test_video_workout_is_one_growing_session(self):
         first = self.post_json("/api/workouts/log-session/", {"duration_minutes": 15}).json()["session"]
@@ -283,11 +284,13 @@ class WorkoutTests(PivoTestCase):
         WorkoutSession.objects.create(user=self.user, duration_minutes=60)   # from before calories were saved
         WorkoutSession.objects.create(user=self.user)                  # a day marked without the timer
         data = self.client.get("/api/dashboard/month/").json()
-        self.assertEqual((data["burnedToday"], data["burnedPerSession"]), (506, 253))
+        self.assertEqual((data["burnedToday"], data["burned"][-2:]), ({"workouts": 506, "steps": 0, "total": 506}, [0, 506]))
+        DailySummary.objects.update_or_create(user=self.user, date=timezone.localdate(), defaults={"steps": 1000, "active_calories": 700})
+        data = self.client.get("/api/dashboard/month/").json()
+        self.assertEqual(data["burnedToday"], {"workouts": 506, "steps": 34, "total": 700})
         self.assertEqual(log(duration_minutes=30)["calories"], 150)     # 5 MET x 60 kg x 1/2 h
         self.assertEqual(self.client.get("/videos/").context["burn_rates"]["hiit"], 7.5)
-        for page in ("/steps/", "/dashboard/"):
-            self.assertContains(self.client.get(page), 'data-per-step="0.0342"')
+        self.assertContains(self.client.get("/steps/"), 'data-per-step="0.0342"')
 
     def test_burned_calories_come_off_the_food(self):
         burned = lambda day="": self.client.get(f"/meals/day/?date={day}").json()["burned"]
@@ -661,6 +664,30 @@ class ReminderTests(PivoTestCase):
             res = self.post_json("/api/reminders/save/", data)
         self.client.force_login(self.user)   # the July session has expired by now
         return res
+
+    def test_today_on_the_home_page(self):
+        def today(*when):
+            with self.at(*when):
+                self.client.force_login(self.user)
+                self.client.cookies["tz"] = "Europe%2FParis"
+                items = self.client.get("/api/reminders/today/").json()["items"]
+            return [(i["name"], i["time"], i["done"]) for i in items]
+        self.assertEqual(today(2026, 7, 1, 6, 0), [])
+        Workout.objects.create(user=self.user, name="Leg day", days=["Wed"])
+        Workout.objects.create(user=User.objects.create_user("other"), name="Not mine", days=["Wed"])
+        self.assertEqual(today(2026, 7, 1, 6, 0), [("Leg day", "", False)])
+        self.add(kind="workout", time="18:00")
+        pill = self.add(kind="medication", name="Iron", time="08:00", days=["Wed"]).json()["id"]
+        off = self.add(kind="medication", name="Old", time="09:00").json()["id"]
+        self.add(id=off, enabled=False)
+        for time in ("10:00", "16:00"):
+            self.add(kind="water", time=time)
+        self.assertEqual(today(2026, 7, 1, 9, 0),       # 11:00 in Paris
+                         [("Iron", "08:00", False), ("Water", "16:00", False), ("Leg day", "18:00", False)])
+        Reminder.objects.filter(pk=pill).update(done_on=date(2026, 7, 1))
+        WorkoutSession.objects.create(user=self.user, date=date(2026, 7, 1))
+        self.assertEqual(today(2026, 7, 1, 20, 0), [("Iron", "08:00", True), ("Leg day", "18:00", True)])
+        self.assertEqual(today(2026, 7, 2, 20, 0), [])  # Thursday, and the water is over
 
     def test_medication_goes_out_once_at_the_local_time(self):
         self.post_json("/api/reminders/subscribe/", self.push)

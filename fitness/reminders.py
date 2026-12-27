@@ -18,7 +18,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from . import fasting
-from .models import Notification, PushKey, PushSubscription, Reminder, Workout
+from .models import Notification, PushKey, PushSubscription, Reminder, Workout, WorkoutSession
 from .timezones import parse_zone
 
 logger = logging.getLogger(__name__)
@@ -209,6 +209,28 @@ def list_reminders(request):
         zone = timezone.get_current_timezone_name()
         reminders.exclude(time_zone=zone).update(time_zone=zone)
     return JsonResponse({"reminders": [_as_json(r) for r in reminders], "workout_days": _workout_days(request.user)})
+
+
+@login_required
+@require_GET
+def today(request):
+    """What the home page shows for today: the planned workouts, the pills, and the next water."""
+    now = timezone.localtime()
+    weekday = WEEKDAYS[now.weekday()]
+    mine = [r for r in Reminder.objects.filter(user=request.user, enabled=True)
+            if r.kind == Reminder.WORKOUT or weekday in r.days]   # in order of time
+    clock = lambda r: r.time.strftime("%H:%M")
+
+    workout_time = next((clock(r) for r in mine if r.kind == Reminder.WORKOUT), "")
+    trained = WorkoutSession.objects.filter(user=request.user, date=now.date()).exists()
+    items = [{"kind": Reminder.WORKOUT, "name": w.name, "time": workout_time, "done": trained}
+             for w in Workout.objects.filter(user=request.user).order_by("pk") if weekday in (w.days or [])]
+    items += [{"kind": r.kind, "name": r.name, "time": clock(r), "done": r.done_on == now.date()}
+              for r in mine if r.kind == Reminder.MEDICATION]
+    items += [{"kind": r.kind, "name": "Water", "time": clock(r), "done": False}
+              for r in mine if r.kind == Reminder.WATER and r.time >= now.time()][:1]
+    items.sort(key=lambda i: (i["done"], i["time"]))
+    return JsonResponse({"items": items})
 
 
 @login_required
