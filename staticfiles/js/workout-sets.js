@@ -15,8 +15,10 @@ function demoImage(animation, name) {
 function eyeButton(ex, onclick, open = false) {
   if (!(ex.media_url || ex.animation || ex.instructions?.length)) return "";
   return `<button type="button" class="ex-preview-btn" aria-expanded="${open}" aria-label="How to do ${esc(ex.name)}" onclick="${onclick}">
-    <svg class="eye-closed" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9s4 6 10 6 10-6 10-6"/><path d="M12 15v4M6 13.4l-2 3M18 13.4l2 3"/></svg>
-    <svg class="eye-open" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg>
+    <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <g class="eye-closed"><path d="M2 9s4 6 10 6 10-6 10-6"/><path d="M12 15v4M6 13.4l-2 3M18 13.4l2 3"/></g>
+      <g class="eye-open" opacity="0"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></g>
+    </svg>
   </button>`;
 }
 
@@ -36,10 +38,21 @@ function toggleSteps(button) {
   button.querySelector("span").textContent = short ? "Show all" : "Show less";
 }
 
+// Slides the exercise open or closed while the eye does the same. A second tap on the way turns it around.
 function toggleGuide(guide, eye, ex) {
-  guide.hidden = !guide.hidden;
-  guide.innerHTML = guide.hidden ? "" : guideHTML(ex);
-  eye.setAttribute("aria-expanded", !guide.hidden);
+  const open = eye.getAttribute("aria-expanded") !== "true";
+  const from = guide.hidden ? 0 : guide.offsetHeight;
+  guide.getAnimations().forEach(a => a.cancel());
+  eye.setAttribute("aria-expanded", open);
+  if (open) {
+    guide.innerHTML = guideHTML(ex);
+    guide.hidden = false;
+  }
+  const close = () => { guide.hidden = true; guide.innerHTML = ""; };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return open || close();
+  const size = (height, opacity) => ({ height: `${height}px`, opacity, overflow: "hidden" });
+  guide.animate([size(from, open ? 0 : 1), size(open ? guide.offsetHeight : 0, open ? 1 : 0)], { duration: 280, easing: "ease" })
+    .onfinish = () => { if (!open) close(); };
 }
 
 function setText(s) {

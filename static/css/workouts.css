@@ -1297,10 +1297,22 @@
 .flat-page .cards-grid > * { min-width: 0; }
 
 /* The eye is closed until the exercise is shown; its steps start short */
-.ex-preview-btn .eye-open, .ex-preview-btn[aria-expanded="true"] .eye-closed { display: none; }
-.ex-preview-btn[aria-expanded="true"] .eye-open { display: block; }
+.ex-preview-btn svg { grid-area: 1 / 1; }
+.ex-preview-btn g { transform-origin: 12px 12px; transition: opacity .2s, transform .28s; }
+.ex-preview-btn .eye-open { opacity: 0; transform: scaleY(.1); }
+.ex-preview-btn[aria-expanded="true"] .eye-open { opacity: 1; transform: none; }
+.ex-preview-btn[aria-expanded="true"] .eye-closed { opacity: 0; transform: scaleY(.4); }
 .guide-short li + li { display: none; }
 .guide-short span { -webkit-box-orient: vertical; -webkit-line-clamp: 2; display: -webkit-box; line-clamp: 2; overflow: hidden; }
 .guide-more { align-items: center; background: none; border: 0; color: #b0126a; display: flex; font-size: .85rem; font-weight: 700; gap: .25rem; margin: 0 auto; min-height: 44px; padding: 0 1rem; }
 .guide-more svg { transition: transform .15s; }
 .guide-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* A small pink circle around the eye; the area to tap stays 40px */
+.ex-preview-btn[aria-expanded="true"],
+.exercise-actions .ex-preview-btn[aria-expanded="true"] { background: none; }
+.ex-preview-btn, .exercise-actions .ex-preview-btn { display: grid; place-items: center; }
+.ex-preview-btn::before { background: var(--oat); border-radius: 50%; content: ""; grid-area: 1 / 1; height: 26px; transform: scale(0); transition: transform .28s; width: 26px; }
+.ex-preview-btn[aria-expanded="true"]::before { transform: none; }
+.ex-preview-btn svg { position: relative; }
+@media (prefers-reduced-motion: reduce) { .ex-preview-btn g, .ex-preview-btn::before { transition: none; } }
+.ex-preview-btn svg { height: 16px; width: 16px; }

@@ -1,20 +1,23 @@
-/* "Your workouts": what was lifted last time, under each exercise */
-.lifts { margin-top: .6rem; }
-.lift-last { color: var(--pebble); font-size: .88rem; margin: 0; }
-.lift-up { color: var(--olive); font-weight: 700; }
-.lift-form { align-items: center; display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
-.lift-form input { appearance: textfield; -moz-appearance: textfield; background: var(--ivory); border: 1px solid var(--border); border-radius: 12px; color: var(--ink); font-size: 16px; font-weight: 600; height: 44px; text-align: center; width: 70px; }
-.lift-form span { color: var(--muted); font-size: .85rem; margin-right: .3rem; }
-.lift-form button { background: var(--olive); border: 0; border-radius: 999px; color: #fff; font-weight: 700; min-height: 44px; padding: 0 1.2rem; }
-.lift-form button:disabled { opacity: .6; }
-.lift-older { color: var(--muted); font-size: .8rem; list-style: none; margin: .5rem 0 0; padding: 0; }
-.lift-error { color: #b3261e; font-size: .85rem; font-weight: 600; margin: .4rem 0 0; }
-.lift-error:empty { display: none; }
+/* "Your workouts": what was lifted last time, and inputs for today that open with "Edit" */
+.lift-label { color: var(--pebble); font-size: .82rem; font-weight: 600; margin: .6rem 0 0; }
+/* While editing, Save stays in view as the exercises scroll */
+.workout-card.editing-lifts .workout-top { background: #fff; padding: .5rem 0; position: sticky; top: 0; z-index: 2; }
+.workout-card.editing-lifts .workout-edit { background: var(--olive); border-color: var(--olive); color: #fff; }
+.saving-lifts .workout-edit { opacity: .6; }
+
+.lifts { margin-top: .5rem; }
+.lift-last { color: var(--pebble); font-size: .85rem; margin: 0; }
 .lifts .lift-last strong { display: inline; font-size: inherit; margin: 0; }
-.lift-up { display: block; }
-@media (max-width: 480px) {
-  .lift-form { gap: .35rem; }
-  .lift-form input { flex: 1; min-width: 48px; padding: 0; width: 48px; }
-  .lift-form span { margin-right: 0; }
-  .lift-form button { padding: 0 1rem; }
-}
+.lift-up { color: #b0126a; display: block; font-weight: 700; }
+
+.workout-card:not(.editing-lifts) :is(.lift-label, .lift-today) { display: none; }
+.lift-form { align-items: center; display: flex; gap: .35rem; margin-top: .4rem; }
+.lift-form input { -moz-appearance: textfield; appearance: textfield; background: #fff; border: 1.5px solid #c98aa9; border-radius: 10px; color: var(--ink); font-size: 16px; font-weight: 700; height: 36px; padding: 0; text-align: center; width: 54px; }
+.lift-form input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.lift-form input::placeholder { color: #a58a99; font-weight: 500; opacity: 1; }
+.lift-form input:focus { border-color: var(--olive); outline: 2px solid var(--dusk); }
+.lift-form span { color: var(--pebble); font-size: .82rem; margin-right: .3rem; }
+.lift-older { color: var(--muted); font-size: .8rem; list-style: none; margin: .4rem 0 0; padding: 0; }
+
+.lift-error { color: #b3261e; font-size: .85rem; font-weight: 600; margin: .4rem 0; }
+.lift-error:empty { display: none; }
