@@ -28,13 +28,12 @@
 (async () => {
   "use strict";
   const ICONS = { workout: "💪", medication: "💊", water: "💧" };
-  const SHOWN = 3;
   const list = document.getElementById("todayList"), note = document.getElementById("todayNote");
   try {
     const res = await fetch("/api/reminders/today/", { cache: "no-store" });
     if (!res.ok) throw new Error(res.status);
     const { day, items } = await res.json();   // day is empty for today
-    list.replaceChildren(...items.slice(0, SHOWN).map(item => {
+    list.replaceChildren(...items.map(item => {
       const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
       const icon = make("span", item.done ? "✅" : ICONS[item.kind]);
       icon.ariaHidden = "true";
@@ -45,8 +44,8 @@
       row.append(icon, text);
       return row;
     }));
-    const more = items.length - SHOWN;
-    note.textContent = !items.length ? "No reminders yet. Tap to add one." : more > 0 ? `+${more} more` : "";
+    if (list.scrollHeight > list.clientHeight) list.tabIndex = 0;   // the arrow keys scroll it too
+    note.textContent = items.length ? "" : "No reminders yet. Tap to add one.";
   } catch (err) {
     note.textContent = "Couldn't load your reminders.";
     console.error("Reminders error:", err);
