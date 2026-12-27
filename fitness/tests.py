@@ -670,12 +670,14 @@ class ReminderTests(PivoTestCase):
             with self.at(*when):
                 self.client.force_login(self.user)
                 self.client.cookies["tz"] = "Europe%2FParis"
-                items = self.client.get("/api/reminders/today/").json()["items"]
-            return [(i["name"], i["time"], i["done"]) for i in items]
-        self.assertEqual(today(2026, 7, 1, 6, 0), [])
+                data = self.client.get("/api/reminders/today/").json()
+            return data["day"], [(i["name"], i["time"], i["done"]) for i in data["items"]]
+        self.assertEqual(today(2026, 7, 1, 6, 0), ("", []))
         Workout.objects.create(user=self.user, name="Leg day", days=["Wed"])
         Workout.objects.create(user=User.objects.create_user("other"), name="Not mine", days=["Wed"])
-        self.assertEqual(today(2026, 7, 1, 6, 0), [("Leg day", "", False)])
+        self.assertEqual(today(2026, 7, 1, 6, 0), ("", [("Leg day", "", False)]))
+        self.assertEqual(today(2026, 6, 30, 6, 0), ("Tomorrow", [("Leg day", "", False)]))
+        self.assertEqual(today(2026, 7, 2, 6, 0), ("Wednesday", [("Leg day", "", False)]))
         self.add(kind="workout", time="18:00")
         pill = self.add(kind="medication", name="Iron", time="08:00", days=["Wed"]).json()["id"]
         off = self.add(kind="medication", name="Old", time="09:00").json()["id"]
@@ -683,11 +685,12 @@ class ReminderTests(PivoTestCase):
         for time in ("10:00", "16:00"):
             self.add(kind="water", time=time)
         self.assertEqual(today(2026, 7, 1, 9, 0),       # 11:00 in Paris
-                         [("Iron", "08:00", False), ("Water", "16:00", False), ("Leg day", "18:00", False)])
+                         ("", [("Iron", "08:00", False), ("Water", "16:00", False), ("Leg day", "18:00", False)]))
         Reminder.objects.filter(pk=pill).update(done_on=date(2026, 7, 1))
         WorkoutSession.objects.create(user=self.user, date=date(2026, 7, 1))
-        self.assertEqual(today(2026, 7, 1, 20, 0), [("Iron", "08:00", True), ("Leg day", "18:00", True)])
-        self.assertEqual(today(2026, 7, 2, 20, 0), [])  # Thursday, and the water is over
+        self.assertEqual(today(2026, 7, 1, 20, 0), ("", [("Iron", "08:00", True), ("Leg day", "18:00", True)]))
+        # Thursday, and the water is over
+        self.assertEqual(today(2026, 7, 2, 20, 0), ("Tomorrow", [("Water", "10:00", False)]))
 
     def test_medication_goes_out_once_at_the_local_time(self):
         self.post_json("/api/reminders/subscribe/", self.push)

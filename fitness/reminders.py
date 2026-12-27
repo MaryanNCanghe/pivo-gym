@@ -214,23 +214,30 @@ def list_reminders(request):
 @login_required
 @require_GET
 def today(request):
-    """What the home page shows for today: the planned workouts, the pills, and the next water."""
+    """What the home page shows: the planned workouts, the pills and the next water of today.
+    With nothing today, those of the next day that has something."""
     now = timezone.localtime()
-    weekday = WEEKDAYS[now.weekday()]
-    mine = [r for r in Reminder.objects.filter(user=request.user, enabled=True)
-            if r.kind == Reminder.WORKOUT or weekday in r.days]   # in order of time
+    reminders = list(Reminder.objects.filter(user=request.user, enabled=True))   # in order of time
+    workouts = list(Workout.objects.filter(user=request.user).order_by("pk"))
     clock = lambda r: r.time.strftime("%H:%M")
-
-    workout_time = next((clock(r) for r in mine if r.kind == Reminder.WORKOUT), "")
+    workout_time = next((clock(r) for r in reminders if r.kind == Reminder.WORKOUT), "")
     trained = WorkoutSession.objects.filter(user=request.user, date=now.date()).exists()
-    items = [{"kind": Reminder.WORKOUT, "name": w.name, "time": workout_time, "done": trained}
-             for w in Workout.objects.filter(user=request.user).order_by("pk") if weekday in (w.days or [])]
-    items += [{"kind": r.kind, "name": r.name, "time": clock(r), "done": r.done_on == now.date()}
-              for r in mine if r.kind == Reminder.MEDICATION]
-    items += [{"kind": r.kind, "name": "Water", "time": clock(r), "done": False}
-              for r in mine if r.kind == Reminder.WATER and r.time >= now.time()][:1]
-    items.sort(key=lambda i: (i["done"], i["time"]))
-    return JsonResponse({"items": items})
+
+    for ahead in range(8):   # a week from now is this weekday again
+        day = now.date() + timedelta(days=ahead)
+        weekday = WEEKDAYS[day.weekday()]
+        mine = [r for r in reminders if weekday in r.days]
+        items = [{"kind": Reminder.WORKOUT, "name": w.name, "time": workout_time, "done": trained and not ahead}
+                 for w in workouts if weekday in (w.days or [])]
+        items += [{"kind": r.kind, "name": r.name, "time": clock(r), "done": r.done_on == day}
+                  for r in mine if r.kind == Reminder.MEDICATION]
+        items += [{"kind": r.kind, "name": "Water", "time": clock(r), "done": False}
+                  for r in mine if r.kind == Reminder.WATER and (ahead or r.time >= now.time())][:1]
+        if items:
+            items.sort(key=lambda i: (i["done"], i["time"]))
+            name = "" if not ahead else "Tomorrow" if ahead == 1 else f"{day:%A}"
+            return JsonResponse({"day": name, "items": items})
+    return JsonResponse({"day": "", "items": []})
 
 
 @login_required
