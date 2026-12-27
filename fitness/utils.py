@@ -14,7 +14,6 @@ def profile_complete(user: User) -> bool:
     profile, _ = Profile.objects.get_or_create(user=user)
 
     has_all = (
-        profile.gender and
         profile.age and
         profile.weight and
         profile.height and

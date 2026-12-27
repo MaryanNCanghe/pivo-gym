@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+
+{% block title %}Please try again | Pivo{% endblock %}
+
+{% block body %}
+<div class="fullpage-bg fullpage-pink">
+  <div class="form-container card-pivo text-center">
+    <div class="mb-3" style="font-size:2.2rem; font-weight:900; color:var(--olive); letter-spacing:3px;">PIVO</div>
+    {% if user.is_authenticated %}
+      <h2 class="card-title mb-3">That page was out of date</h2>
+      <p class="mb-4">You are logged in as {{ user.username }}, but the last form was not sent. Go to the home page and try again from there.</p>
+      <a class="btn-primary-min d-inline-block text-decoration-none" href="{% url 'index' %}">Go to home</a>
+    {% else %}
+      <h2 class="card-title mb-3">Please try again</h2>
+      <p class="mb-4">That page was open for too long, so the form was not sent. Open the login page and try again.</p>
+      <a class="btn-primary-min d-inline-block text-decoration-none" href="{% url 'login' %}">Back to login</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

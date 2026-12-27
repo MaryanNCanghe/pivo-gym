@@ -24,7 +24,7 @@ class PivoTestCase(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("kiki", "kiki@example.com", "pass12345")
         Profile.objects.filter(user=self.user).update(
-            gender="female", age=30, weight=60, height=165, objective="maintain")
+            age=30, weight=60, height=165, objective="maintain")
         self.user = User.objects.get(pk=self.user.pk)
         self.client.force_login(self.user)
 
@@ -70,7 +70,7 @@ class AccountTests(PivoTestCase):
         self.assertTrue(Profile.objects.filter(user=self.user).exists())
 
     def test_questions(self):
-        good = {"gender": "male", "age": "31", "weight": "70.5", "height": "180", "objective": "gain"}
+        good = {"age": "31", "weight": "70.5", "height": "180", "objective": "gain"}
         for bad in [{"age": ""}, {"weight": "abc"}, {"objective": "nope"}, {"age": "-1"}]:
             with self.subTest(bad=bad):
                 self.assertRedirects(self.client.post("/questions/", {**good, **bad}), "/questions/")
@@ -865,3 +865,81 @@ class AutoPeriodTests(PivoTestCase):
             self.on(date(2026, 7, 9))
             self.post(date(2026, 7, 9), url="day", date=real.isoformat(), period=True)
             self.assertEqual(self.on(date(2026, 7, 16))[0], days(self.start, 5) + days(real, 5))
+
+
+class LoginErrorTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("ana", password="right-password")
+
+    def test_wrong_password_is_explained_and_keeps_the_username(self):
+        response = self.client.post("/login/", {"username": "ana", "password": "wrong"})
+        self.assertContains(response, "Wrong username or password")
+        self.assertContains(response, 'value="ana"')
+
+    def test_capitals_in_the_username_do_not_matter(self):
+        response = self.client.post("/login/", {"username": "Ana ", "password": "right-password"})
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+
+    def test_capitals_matter_when_two_accounts_differ_only_by_them(self):
+        User.objects.create_user("ANA", password="other-password")
+        response = self.client.post("/login/", {"username": "Ana", "password": "right-password"})
+        self.assertContains(response, "Wrong username or password")
+
+    def test_out_of_date_form_shows_our_own_page(self):
+        client = self.client_class(enforce_csrf_checks=True)
+        response = client.post("/login/", {"username": "ana", "password": "x"})
+        self.assertContains(response, "Back to login", status_code=403)
+        client.force_login(self.user)
+        response = client.post("/login/", {"username": "ana", "password": "x"})
+        self.assertContains(response, "You are logged in as ana", status_code=403)
+
+    def test_login_form_is_not_cached_and_is_skipped_when_logged_in(self):
+        self.assertIn("no-store", self.client.get("/login/")["Cache-Control"])
+        self.client.force_login(self.user)
+        self.assertRedirects(self.client.get("/login/"), "/", fetch_redirect_response=False)
+
+
+class StarterPlanTests(TestCase):
+    ANSWERS = {"age": "25", "weight": "60", "height": "165", "objective": "maintain"}
+
+    def sign_up(self):
+        user = User.objects.create_user("new", password="pass12345")
+        self.client.force_login(user)
+        self.assertRedirects(self.client.post("/questions/", self.ANSWERS), "/profile/")
+        return user
+
+    def test_new_users_start_with_the_plan(self):
+        from django.core.management import call_command
+        from .models import WorkoutExercise
+        call_command("seed_exercises")
+        self.sign_up()
+        listed = self.client.get("/api/workouts/list/").json()["workouts"]
+        self.assertEqual([w["days"] for w in listed], [["Mon"], ["Tue"], ["Thu"], ["Sat"]])
+        self.assertEqual(len(listed[1]["exercises"][0]["sets"]), 4)
+        for ex in WorkoutExercise.objects.all():
+            with self.subTest(exercise=ex.name):
+                self.assertTrue(CustomExercise.objects.filter(name=ex.name).exists())
+                self.assertTrue(ex.media_url)
+
+    def test_gender_is_not_asked(self):
+        self.sign_up()
+        for url in ["/questions/", "/profile/"]:
+            self.assertNotContains(self.client.get(url), "Gender")
+
+    def test_a_deleted_plan_does_not_come_back(self):
+        user = self.sign_up()
+        self.assertEqual(Workout.objects.filter(user=user).count(), 4)
+        Workout.objects.filter(user=user).delete()
+        self.client.post("/questions/", self.ANSWERS)
+        self.assertFalse(Workout.objects.filter(user=user).exists())
+
+    def test_forms_keep_what_was_typed(self):
+        response = self.client.post("/register/", {
+            "username": "ana", "email": "ana@example.com", "password": "a", "confirmation": "b"})
+        self.assertContains(response, "Passwords must match")
+        self.assertContains(response, 'value="ana@example.com"')
+        self.sign_up()
+        page = self.client.get("/questions/")
+        self.assertContains(page, "Your details")
+        self.assertContains(page, 'value="165"')
+        self.assertContains(page, 'value="maintain" checked')

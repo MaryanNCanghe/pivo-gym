@@ -61,9 +61,6 @@ main > .section:has(> .group-page) { padding: 1rem; }
 .group-form .group-x { width: 36px; height: 36px; background: var(--oat); color: var(--pebble); }
 .group-form small { flex-basis: 100%; color: #b3261e; }
 .group-form small:empty { display: none; }
-@media (max-width: 767px) {
-  .group-form { bottom: 60px; }   /* above the bottom menu */
-}
 
 .group-viewer { width: 100%; max-width: 100%; height: 100%; max-height: 100%; padding: 1rem; border: 0; background: rgba(30, 8, 25, .92); }
 .group-viewer[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; }

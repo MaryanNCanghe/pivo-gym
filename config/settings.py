@@ -148,6 +148,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 OPENREPS_MEDIA = 'https://murillowelsi.github.io/openreps/media'
 
 LOGIN_URL = 'login'
+CSRF_FAILURE_VIEW = 'fitness.views.csrf_failure'
 LOGIN_REDIRECT_URL = 'index'
 LOGOUT_REDIRECT_URL = 'index'
 

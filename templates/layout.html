@@ -31,6 +31,7 @@
 
 <body>
 
+<div class="app-scroll" id="appScroll">
 {% if user.is_authenticated %}
 <nav class="navbar"
      style="background: var(--ivory); border-bottom: 1px solid var(--border);">
@@ -229,6 +230,7 @@
     {% block body %}{% endblock %}
   </div>
 </main>
+</div>
 
 {% if user.is_authenticated %}
 <nav class="bottom-nav" aria-label="Mobile navigation">

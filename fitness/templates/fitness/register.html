@@ -3,47 +3,42 @@
 
 {% block title %}Register | Pivo{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="{% static 'css/forms.css' %}">
+{% endblock %}
+
 {% block body %}
-<div class="fullpage-bg" style="background-image: url('{% static 'images/login-image.jpg' %}');">  <div class="form-container card-pivo">
+<div class="auth" style="--photo: url('{% static 'images/login-image.jpg' %}');">
+  <div class="auth-hero">
+    <p class="auth-brand">PIVO</p>
+    <h1>Train. Eat. Track. Repeat.</h1>
+  </div>
 
-    <div style="text-align:center; margin-bottom:1rem;">
-      <span style="font-size:2.2rem; font-weight:900; color:var(--olive); letter-spacing:3px;">PIVO</span>
-    </div>
-    <h2 class="card-title mb-3">Create your account</h2>
+  <div class="auth-sheet">
+    <h2>Create your account</h2>
+    {% if message %}<p class="auth-error" role="alert">{{ message }}</p>{% endif %}
 
-    {% if message %}
-      <div class="alert-pivo mb-3">{{ message }}</div>
-    {% endif %}
-
-    <form action="{% url 'register' %}" method="post" class="d-grid">
+    <form action="{% url 'register' %}" method="post">
       {% csrf_token %}
-
-      <div>
-        <label class="form-label">Username</label>
-        <input class="form-control" name="username" placeholder="yourname" required>
-      </div>
-
-      <div>
-        <label class="form-label">Email</label>
-        <input class="form-control" type="email" name="email" placeholder="you@example.com" required>
-      </div>
-
-      <div>
-        <label class="form-label">Password</label>
-        <input class="form-control" type="password" name="password" placeholder="••••••••" required>
-      </div>
-
-      <div>
-        <label class="form-label">Confirm Password</label>
-        <input class="form-control" type="password" name="confirmation" placeholder="••••••••" required>
-      </div>
-
-      <div class="d-flex justify-content-between mt-2">
-        <a class="btn-outline-min" href="{% url 'login' %}">Login</a>
-        <button class="btn-primary-min" type="submit">Register</button>
-      </div>
+      <label class="field">
+        <input id="username" name="username" placeholder=" " value="{{ username|default:'' }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="150" required>
+        <span>Username</span>
+      </label>
+      <label class="field">
+        <input id="email" name="email" placeholder=" " type="email" value="{{ email|default:'' }}" autocomplete="email" required>
+        <span>Email</span>
+      </label>
+      <label class="field">
+        <input id="password" name="password" placeholder=" " type="password" autocomplete="new-password" required>
+        <span>Password</span>
+      </label>
+      <label class="field">
+        <input id="confirmation" name="confirmation" placeholder=" " type="password" autocomplete="new-password" required>
+        <span>Confirm password</span>
+      </label>
+      <button class="pill-btn" type="submit">Create account</button>
     </form>
-
+    <p class="auth-other">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
   </div>
 </div>
 {% endblock %}

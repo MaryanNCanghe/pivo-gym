@@ -119,7 +119,7 @@ The app is designed for women, with a full pink and purple pastel theme througho
 
 `community.html` — Threads-style social feed with compose box, post cards, and pagination
 
-`questions.html` — Onboarding: goal, gender, age, weight, height
+`questions.html` — Onboarding: goal, age, weight, height
 
 `profile.html` — Avatar upload and progress photo gallery
 
@@ -145,7 +145,7 @@ The app is designed for women, with a full pink and purple pastel theme througho
 
 ## Models
 
-Profile — stores the user's fitness profile (gender, age, weight, height, objective, avatar)
+Profile — stores the user's fitness profile (age, weight, height, objective, avatar)
 
 ProgressPhoto — weekly body photos (photo, note, uploaded_at)
 

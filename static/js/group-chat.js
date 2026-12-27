@@ -133,8 +133,10 @@
     $id("groupEmpty").hidden = shown.size > 0;
   }
 
-  const atBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 120;
-  const toBottom = () => scrollTo(0, document.documentElement.scrollHeight);
+  // On a phone the page scrolls inside #appScroll, see the bottom bar in pivo.css
+  const scroller = () => matchMedia("(max-width: 767px)").matches ? $id("appScroll") : document.documentElement;
+  const atBottom = () => { const s = scroller(); return s.clientHeight + s.scrollTop >= s.scrollHeight - 120; };
+  const toBottom = () => scroller().scrollTo(0, scroller().scrollHeight);
   // While a message is being sent, the newest known id may skip over someone else's
   let newest = 0;
 
@@ -174,11 +176,11 @@
   $id("groupOlder").onclick = async e => {
     e.target.disabled = true;
     try {
-      const height = document.documentElement.scrollHeight;
+      const height = scroller().scrollHeight;
       const data = await get(`?before=${Math.min(...shown.keys())}`);
       take(data.messages);
       e.target.hidden = !data.more;
-      scrollBy(0, document.documentElement.scrollHeight - height);   // stay at the same message
+      scroller().scrollBy(0, scroller().scrollHeight - height);   // stay at the same message
     } catch { /* can be tapped again */ }
     e.target.disabled = false;
   };

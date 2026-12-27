@@ -19,9 +19,10 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.timezone import localdate
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from . import burn, foods, groups, health_sync, openreps, reminders, search, topics
+from . import burn, foods, groups, health_sync, openreps, reminders, search, starter_plan, topics
 from .utils import get_daily_goal, profile_complete
 from .models import (
     MealEntry, DailyGoal, DailySummary, Recipe, set_day_steps, update_today_summary,
@@ -57,21 +58,40 @@ def _json_object(request):
     return data
 
 
+def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:
+    """Shown instead of Django's 403 page when a form was out of date."""
+    return render(request, "fitness/form-expired.html", status=403)
+
+
+# never_cache: going back after a login must not show the old form, whose token no longer works
+@never_cache
 def login_view(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
-        username = request.POST.get("username", "")
+        username = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")
         user = authenticate(request, username=username, password=password)
+        if user is None:
+            # Phones like to capitalise the first letter: "Ana" also finds "ana",
+            # unless several accounts differ only by capitals
+            matches = User.objects.filter(username__iexact=username).values_list("username", flat=True)[:2]
+            if len(matches) == 1 and matches[0] != username:
+                user = authenticate(request, username=matches[0], password=password)
         if user is not None:
             login(request, user)
             return redirect("index")
-        return render(request, "fitness/login.html", {"message": "Invalid username and/or password."})
+        return render(request, "fitness/login.html", {
+            "message": "Wrong username or password. Please try again, using your username and not your email.",
+            "username": username,
+        })
+    if request.user.is_authenticated:
+        return redirect("index")
     return render(request, "fitness/login.html")
 
 def logout_view(request: HttpRequest) -> HttpResponse:
     logout(request)
     return redirect("index")
 
+@never_cache
 def register(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         username = request.POST.get("username", "").strip()
@@ -79,17 +99,19 @@ def register(request: HttpRequest) -> HttpResponse:
         password = request.POST.get("password", "")
         confirmation = request.POST.get("confirmation", "")
 
+        typed = {"username": username, "email": email}   # kept in the form after a mistake
+
         if not username or not password:
-            return render(request, "fitness/register.html", {"message": "Username and password are required."})
+            return render(request, "fitness/register.html", {**typed, "message": "Username and password are required."})
 
         if password != confirmation:
-            return render(request, "fitness/register.html", {"message": "Passwords must match."})
+            return render(request, "fitness/register.html", {**typed, "message": "Passwords must match."})
 
         try:
             user = User.objects.create_user(username, email, password)
             user.save()
         except IntegrityError:
-            return render(request, "fitness/register.html", {"message": "Username already taken."})
+            return render(request, "fitness/register.html", {**typed, "message": "Username already taken."})
 
         login(request, user)
         return redirect("questions")
@@ -260,22 +282,29 @@ def questions(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         from django.contrib import messages
         from django.core.exceptions import ValidationError
+        first_time = not profile_complete(request.user)
         try:
-            profile.gender = request.POST.get("gender")
             profile.age = _number(request.POST.get("age"), cast=int, maximum=120)
             profile.weight = _number(request.POST.get("weight"), maximum=1000)
             profile.height = _number(request.POST.get("height"), maximum=300)
             profile.objective = request.POST.get("objective")
-            if not (profile.gender and profile.age and profile.weight and profile.height):
+            if not (profile.age and profile.weight and profile.height):
                 raise ValueError("Please fill in all fields.")
-            profile.full_clean(exclude=["user", "avatar"])
+            profile.full_clean(exclude=["user", "avatar", "gender"])
         except (ValueError, ValidationError) as e:
             text = " ".join(e.messages) if isinstance(e, ValidationError) else str(e)
             messages.error(request, text)
             return redirect("questions")
-        profile.save()
+        with transaction.atomic():
+            profile.save()
+            if first_time:   # only once, so a deleted plan does not come back
+                starter_plan.add_for(request.user)
         return redirect("profile")
-    return render(request, "fitness/questions.html")
+    return render(request, "fitness/questions.html", {
+        "profile": profile,
+        "objectives": Profile._meta.get_field("objective").choices,
+        "editing": profile_complete(request.user),
+    })
 
 def steps_context(user):
     """Today's steps and the calories burned with them, for the steps cards."""
