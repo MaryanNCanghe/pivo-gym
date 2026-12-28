@@ -822,7 +822,7 @@ class FastingTests(PivoTestCase):
         self.assertEqual(self.do("start", goal=16, start=self.ago(3))["running"]["goal"], 16)
         self.do("start", 409, goal=12)
         state = self.do("edit", start=self.ago(15), goal=14)
-        self.assertEqual(state["running"], {"start": self.ago(15), "goal": 14})
+        self.assertEqual(state["running"], {"start": self.ago(15), "goal": 14, "goal_at": self.ago(1), "planned": False})
         self.do("edit", 400, goal=40)
         self.do("edit", 400, start=self.ago(-1))
         self.do("edit", 400, start="yesterday")
@@ -831,6 +831,16 @@ class FastingTests(PivoTestCase):
         self.assertEqual((state["running"], state["last"]["reached"], state["average"], state["count"]), (None, True, 14.5, 1))
         self.do("start", 400, start=self.ago(1))   # inside the fast before
         self.assertEqual(self.do("delete", id=state["last"]["id"])["count"], 0)
+
+    def test_planned_end(self):
+        self.do("start", goal=16, start=self.ago(3))
+        running = self.do("edit", goal=16, planned_end=self.ago(-7.5))["running"]
+        self.assertEqual((running["goal_at"], running["planned"]), (self.ago(-7.5), True))
+        for bad in (self.ago(2.5), self.ago(-22), "soon", "2026-07-01T10:00"):   # under 1 hour, over 24, no time, no zone
+            self.do("edit", 400, goal=16, planned_end=bad)
+        self.assertFalse(self.do("edit", goal=14)["running"]["planned"])
+        self.do("edit", start=self.ago(10), goal=14, planned_end=self.ago(1))
+        self.assertTrue(self.do("end")["last"]["reached"])   # 10 of the 14 hours, and later than she planned
 
     def test_whole_day(self):
         Fast.objects.create(user=self.user, start=self.now - timedelta(hours=64), end=self.now - timedelta(hours=50), goal_hours=16)

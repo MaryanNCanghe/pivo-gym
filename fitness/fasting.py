@@ -12,6 +12,7 @@ from .models import Fast, Notification
 
 GOALS = (12, 14, 16, 18, 24)       # hours; nothing longer on purpose
 SHORTEST = timedelta(hours=1)      # shorter ones are slips of the finger and are not kept
+LONGEST_PLAN = timedelta(hours=max(GOALS))
 OLDEST_START = timedelta(hours=36)
 CLOCK = timedelta(minutes=2)       # phones' clocks are a little off
 
@@ -34,6 +35,18 @@ def _time(value, now):
     if timezone.is_naive(moment) or moment > now + CLOCK:
         raise ValueError("That time is still to come.")
     return min(moment, now)
+
+
+def _planned_end(value, start):
+    """When the user means to eat, up to a day after the start, or None to follow the plan."""
+    if not value:
+        return None
+    moment = datetime.fromisoformat(str(value))
+    if timezone.is_naive(moment):
+        raise ValueError("Please check the time and try again.")
+    if not SHORTEST <= moment - start <= LONGEST_PLAN:
+        raise ValueError("Choose an end between 1 and 24 hours after you finished eating.")
+    return moment
 
 
 def _hours(fast):
@@ -63,7 +76,8 @@ def _state(user):
     last = done[0] if done else None
     return {
         "now": now.isoformat(),
-        "running": running and {"start": running.start.isoformat(), "goal": running.goal_hours},
+        "running": running and {"start": running.start.isoformat(), "goal": running.goal_hours,
+                                "goal_at": running.goal_at.isoformat(), "planned": bool(running.planned_end)},
         "last": last and {"id": last.pk, "start": last.start.isoformat(), "end": last.end.isoformat(),
                           "goal": last.goal_hours, "reached": last.end >= last.goal_at},
         # The plan offered next. A whole day is for now and then, so it is never the suggestion.
@@ -137,6 +151,8 @@ def _change(user, action, data, now):
             fast.goal_hours = data.get("goal", 14)
             if fast.goal_hours not in GOALS:
                 raise ValueError("Please choose one of the plans.")
+        # A new plan or start sets the end again, unless one was typed too
+        fast.planned_end = _planned_end(data.get("planned_end"), fast.start)
         fast.announced = fast.goal_at <= now   # no news to someone who can see it on the page
     fast.save()
 
@@ -158,5 +174,6 @@ def announce(user=None):
 
 
 def message(fast):
-    return {"title": f"You reached your {fast.goal_hours}-hour fast",
+    goal = "fasting goal" if fast.planned_end else f"{fast.goal_hours}-hour fast"
+    return {"title": f"You reached your {goal}",
             "body": "You can eat whenever you're ready. Tap to end your fast.", "url": "/#fasting", "tag": "fasting"}

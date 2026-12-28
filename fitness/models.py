@@ -490,6 +490,7 @@ class Fast(models.Model):
     start = models.DateTimeField()
     end = models.DateTimeField(null=True, blank=True)
     goal_hours = models.PositiveSmallIntegerField(default=14)
+    planned_end = models.DateTimeField(null=True, blank=True)   # typed by the user, instead of the plan's hours
     announced = models.BooleanField(default=False)   # the user was told that the goal is reached
 
     class Meta:
@@ -499,4 +500,4 @@ class Fast(models.Model):
 
     @property
     def goal_at(self):
-        return self.start + timedelta(hours=self.goal_hours)
+        return self.planned_end or self.start + timedelta(hours=self.goal_hours)

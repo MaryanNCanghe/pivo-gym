@@ -368,6 +368,7 @@ def steps_context(user):
     }
 
 @login_required
+@ensure_csrf_cookie   # fasting is saved without a form token
 def index(request: HttpRequest) -> HttpResponse:
     Profile.objects.get_or_create(user=request.user)
     if not profile_complete(request.user):

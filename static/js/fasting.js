@@ -49,10 +49,10 @@
     let part = 0, label, time, left, main, until = "", hours = null, wave = true;
 
     if (running) {
-      const start = Date.parse(running.start), passed = now() - start, goal = running.goal * HOUR;
+      const start = Date.parse(running.start), passed = now() - start, goal = Date.parse(running.goal_at) - start;
       part = passed / goal;
       hours = passed / HOUR;
-      label = hours >= (running.goal < 24 ? 24 : 25) ? "Please eat" : part >= 1 ? "Goal reached" : "Fasting";
+      label = hours >= (goal < 24 * HOUR ? 24 : 25) ? "Please eat" : part >= 1 ? "Goal reached" : "Fasting";
       time = clock(passed);
       left = part >= 1 ? `${span(passed - goal)} over` : `${span(goal - passed)} left`;
       main = stageAt(hours).name;
@@ -81,7 +81,8 @@
     const key = `${wave} ${hours === null ? "" : Math.floor(hours * 60)}`;
     if (key === drawn) return;   // once a minute is enough
     drawn = key;
-    const goal = state.running?.goal ?? state.goal;
+    const { running } = state;
+    const goal = running ? (Date.parse(running.goal_at) - Date.parse(running.start)) / HOUR : state.goal;
     $id("fastWave").setAttribute("d", wave ? waveTo(goal, goal) : "");
     $id("fastWaveDone").setAttribute("d", hours ? waveTo(Math.min(hours, goal), goal) : "");
     const stage = hours === null ? null : stageAt(hours);
@@ -105,7 +106,7 @@
     const { running, last, week } = state;
     const goal = running?.goal ?? state.goal;
     drawn = "";
-    $id("fastPlan").textContent = plan(goal);
+    $id("fastPlan").textContent = running?.planned ? span(Date.parse(running.goal_at) - Date.parse(running.start)) : plan(goal);
     $id("fastStarted").textContent = running ? when(running.start) : "–";
     $id("fastBlocked").textContent = running ? "" : state.blocked;
     $id("fastBlocked").hidden = running || !state.blocked;
@@ -157,10 +158,17 @@
     field.value = local(mode === "edit" ? running.start : now());
     field.max = local(now());
     field.dataset.was = field.value;
+    const end = form.elements.planned;
+    $id("fastEndRow").hidden = end.disabled = mode !== "edit";
+    if (mode === "edit") {
+      end.value = local(running.goal_at);
+      end.dataset.typed = running.planned ? "1" : "";
+    }
     form.querySelector("[type=submit]").textContent = { start: "Start fast", edit: "Save", end: "End fast" }[mode];
     form.hidden = false;
     $id("fastButtons").hidden = true;
-    form.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (mode === "edit") big(true);
+    else form.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   function showHint() {
@@ -168,10 +176,19 @@
       ? "A whole day without food. Once or twice a week at most, and only if you're used to fasting."
       : "Hours fasting : hours for eating";
   }
-  $id("fastPlans").addEventListener("change", showHint);
+  // The end follows the plan and the start, until she types her own
+  const startOf = field => field.value === field.dataset.was ? Date.parse(state.running.start) : Date.parse(field.value);
+  function followPlan() {
+    const { when: field, planned, goal } = form.elements;
+    if (mode === "edit" && field.value && !planned.dataset.typed) planned.value = local(startOf(field) + goal.value * HOUR);
+  }
+  $id("fastPlans").addEventListener("change", () => { showHint(); form.elements.planned.dataset.typed = ""; followPlan(); });
+  form.elements.when.addEventListener("change", followPlan);
+  form.elements.planned.addEventListener("input", e => { e.target.dataset.typed = "1"; });
 
   function close() {
     form.hidden = true;
+    big(false);
     $id("fastButtons").hidden = false;
     $id("fastError").textContent = "";
   }
@@ -195,6 +212,8 @@
     // Untouched means "now", to the second, or the start as it was
     if (field.value !== field.dataset.was) body[mode === "end" ? "end" : "start"] = new Date(field.value).toISOString();
     if (mode !== "end") body.goal = Number(goal.value);
+    const { planned } = form.elements;
+    if (mode === "edit" && planned.dataset.typed) body.planned_end = new Date(planned.value).toISOString();
     const short = mode === "end" && Date.parse(body.end || new Date(now()).toISOString()) - Date.parse(state.running.start) < HOUR;
     button.disabled = true;
     $id("fastError").textContent = "";
@@ -211,6 +230,18 @@
   $id("fastMainBtn").onclick = () => open(state.running ? "end" : "start");
   $id("fastEditBtn").onclick = () => open("edit");
   $id("fastCancel").onclick = close;
+
+  // ── Editing fills the screen, with the circle large ─────────
+  const panel = $id("fasting");
+  function big(on) {
+    panel.classList.toggle("big", on);
+    document.documentElement.classList.toggle("fast-open", on);
+    $id("fastCloseBtn").hidden = !on;
+    panel.scrollTop = 0;
+  }
+  $id("fastCloseBtn").onclick = close;
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && panel.classList.contains("big")) close(); });
+
   $id("fastLast").querySelector("button").onclick = async () => {
     if (!confirm("Delete your last fast?")) return;
     try { await send("delete", { id: state.last.id }); } catch (err) { $id("fastError").textContent = err.message; }

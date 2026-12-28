@@ -1,5 +1,11 @@
 <section class="fast" id="fasting">
-  <h2 class="fast-head">Fasting <span id="fastPlan"></span></h2>
+  <div class="fast-head">
+    <h2>Fasting</h2>
+    <span id="fastPlan"></span>
+    <button type="button" id="fastCloseBtn" class="fast-close" aria-label="Close" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+    </button>
+  </div>
 
   <div class="fast-main">
     <div class="fast-ring">
@@ -30,7 +36,7 @@
       <span id="fastInsulinRow" class="fast-insulin" hidden>Insulin <b id="fastInsulin"></b> <i>estimate</i></span>
       <div id="fastButtons" class="fast-buttons">
         <button type="button" id="fastMainBtn" class="btn-primary-min" hidden></button>
-        <button type="button" id="fastEditBtn" class="fast-link" hidden>Change</button>
+        <button type="button" id="fastEditBtn" class="fast-link" hidden>Edit</button>
       </div>
     </div>
   </div>
@@ -50,6 +56,9 @@
     </fieldset>
     <label class="fast-when"><span id="fastWhenLabel"></span>
       <input type="datetime-local" name="when" required>
+    </label>
+    <label class="fast-when" id="fastEndRow"><span>When do you plan to end?</span>
+      <input type="datetime-local" name="planned" required>
     </label>
     <button type="submit" class="btn-primary-min"></button>
     <button type="button" id="fastCancel" class="fast-link">Cancel</button>
