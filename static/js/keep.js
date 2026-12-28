@@ -3,7 +3,7 @@
    Never add period, reminder or password fields: health data and secrets don't belong here. */
 const Keep = (() => {
   "use strict";
-  const HOUR = 3600000, PLACE = 2 * HOUR, DRAFT = 24 * HOUR;
+  const HOUR = 3600000, PLACE = 2 * HOUR, DRAFT = 24 * HOUR, REOPEN = HOUR / 6;   // 10 minutes
   const PREFIX = "pivo_keep_";
   const user = document.body.dataset.user;
   const key = PREFIX + user;
@@ -19,12 +19,12 @@ const Keep = (() => {
   const places = fresh("places", PLACE), drafts = fresh("drafts", DRAFT);
   const place = places[here] || {}, draft = drafts[here]?.data || {};
 
-  // ── The last page, when the home-screen app starts again ─────
+  // ── The last page, when the home-screen app starts again soon; later it starts at Home ──
   const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const starting = !sessionStorage.getItem("pivo_open");
   sessionStorage.setItem("pivo_open", "1");
   if (standalone && starting && here === "/" && !location.hash
-      && all.last && all.last.url !== "/" && Date.now() - all.last.at < PLACE) {
+      && all.last && all.last.url !== "/" && Date.now() - all.last.at < REOPEN) {
     location.replace(all.last.url);
     return { get: () => null, set() {}, draft: () => null, watch() {}, finish() {} };
   }
