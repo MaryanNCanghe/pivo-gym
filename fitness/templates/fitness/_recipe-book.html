@@ -82,7 +82,7 @@
         {% if r.cover_url %}
           <img src="{{ r.cover_url }}" alt="{{ r.name }}" loading="lazy">
         {% else %}
-          <div class="recipe-no-photo" aria-hidden="true">🍽️</div>
+          <div class="recipe-no-photo" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-meal"/></svg></div>
         {% endif %}
         <div class="recipe-card-body">
           <div class="recipe-badges">
@@ -130,7 +130,7 @@
     </div>
   {% else %}
     <div class="book-empty">
-      <span class="book-empty-plate" aria-hidden="true">🍓</span>
+      <span class="book-empty-plate" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span>
       <p class="book-empty-title">Your first page is waiting</p>
       <p class="book-empty-text">Add your own recipe, or tap Add to book on one you love, and it will be here whenever you need it.</p>
     </div>

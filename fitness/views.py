@@ -21,6 +21,7 @@ from django.http import (
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.timezone import localdate
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
@@ -378,6 +379,7 @@ def index(request: HttpRequest) -> HttpResponse:
     })
 
 @login_required
+@ensure_csrf_cookie   # days are marked without a form
 def workouts(request: HttpRequest) -> HttpResponse:
     return render(request, "fitness/workouts.html")
 
@@ -643,6 +645,15 @@ def meals_day(request):
     })
 
 @login_required
+@require_GET
+def steps_now(request):
+    """The newest numbers, for a page that stays open."""
+    now = steps_context(request.user)
+    synced = health_sync.page_context(request)["steps_synced"]
+    return JsonResponse({"steps": now["steps_today"], "active": now["kcal_active"],
+                         "synced": date_format(timezone.localtime(synced), "j M, H:i") if synced else ""})
+
+@login_required
 @require_POST
 def steps_add_manual(request):
     try:
@@ -905,52 +916,43 @@ def api_log_session(request):
             calories=burn.calories(request.user, duration_minutes) if calories is None else calories,
         )
 
-    start = today - timedelta(days=6)
-    sessions_achieved = WorkoutSession.objects.filter(
-        user=request.user,
-        date__gte=start,
-        date__lte=today,
-    ).count()
-
-    return JsonResponse({"ok": True, "daysAchieved": sessions_achieved, "session": session.pk, "calories": session.calories})
+    return JsonResponse({"ok": True, "daysAchieved": _week(request.user)["done"], "session": session.pk, "calories": session.calories})
 
 
+def _week(user):
+    """This week, Monday to Sunday, and the days with a workout. A new week starts empty."""
+    today = timezone.localdate()
+    monday = today - timedelta(days=today.weekday())
+    dates = [monday + timedelta(days=i) for i in range(7)]
+    trained = set(WorkoutSession.objects.filter(user=user, date__gte=monday, date__lte=today).values_list("date", flat=True))
+    return {"done": len(trained), "days": [
+        {"date": d.isoformat(), "label": f"{d:%a}", "name": f"{d:%A}", "done": d in trained, "today": d == today, "future": d > today}
+        for d in dates]}
 
 @login_required
 @require_GET
 def api_weekly_summary(request):
-    today = timezone.localdate()
-    start = today - timedelta(days=6)
+    return JsonResponse(_week(request.user))
 
-    all_sessions = WorkoutSession.objects.filter(
-        user=request.user,
-        date__gte=start,
-        date__lte=today,
-    )
-
-    sessions = [
-        s.date() if hasattr(s, "date") else s
-        for s in all_sessions.values_list("date", flat=True)
-    ]
-
-    durations = [s.duration_minutes for s in all_sessions if s.duration_minutes > 0]
-    avg_duration = round(sum(durations) / len(durations)) if durations else 0
-
-    c = Counter(sessions)
-
-    labels, counts = [], []
-    for i in range(7):
-        d = start + timedelta(days=i)
-        labels.append(d.strftime("%a"))
-        counts.append(c.get(d, 0))
-
-    return JsonResponse({
-        "labels": labels,
-        "counts": counts,
-        "weeklyGoal": 0,
-        "daysAchieved": sum(counts),
-        "avgDuration": avg_duration,
-    })
+@login_required
+@require_POST
+def api_mark_day(request):
+    """Mark a day of this week as trained, or take the mark away."""
+    try:
+        data = _json_object(request)
+        done = data["done"] is True
+        day = next(d for d in _week(request.user)["days"] if d["date"] == data["date"] and not d["future"])
+    except (ValueError, KeyError, TypeError, StopIteration):
+        return JsonResponse({"error": "Choose a day of this week, until today."}, status=400)
+    sessions = WorkoutSession.objects.filter(user=request.user, date=day["date"])
+    if done and not day["done"]:
+        WorkoutSession.objects.create(user=request.user, date=day["date"])
+    elif not done:
+        # Saved minutes, as from a video workout, are never thrown away with a tap
+        if sessions.filter(duration_minutes__gt=0).exists():
+            return JsonResponse({"error": "This day has a workout with saved minutes, so it stays marked."}, status=409)
+        sessions.delete()
+    return JsonResponse(_week(request.user))
 
 @login_required
 @require_POST
@@ -1391,19 +1393,16 @@ def api_dashboard_month(request):
 
     labels = []
     steps = []
-    workouts = []
     weight = progress.weight_by_day(user, start, 30, float(user.profile.weight or 0))
 
     all_sessions = WorkoutSession.objects.filter(user=user, date__gte=start, date__lte=today).select_related("user__profile")
-    session_duration_map = {}
-    for s in all_sessions:
-        d = s.date
-        if d not in session_duration_map or s.duration_minutes > session_duration_map[d]:
-            session_duration_map[d] = s.duration_minutes
-
-    # Days completed without the timer are counted, but say nothing about minutes
+    # Days marked with a tap are counted, but say nothing about minutes
     timed = [s for s in all_sessions if s.duration_minutes > 0]
-    minutes = sum(s.duration_minutes for s in timed)
+    trained = {s.date for s in all_sessions}
+    # Workout days in this week and the four before it
+    monday = today - timedelta(days=today.weekday())
+    weeks = Counter((monday - (day - timedelta(days=day.weekday()))).days // 7 for day in set(WorkoutSession.objects.filter(
+        user=user, date__gte=monday - timedelta(weeks=4), date__lte=today).values_list("date", flat=True)))
     burned = [(s.date, burn.session_calories(s)) for s in timed]
 
     summaries = {s.date: s for s in DailySummary.objects.filter(user=user, date__gte=start, date__lte=today)}
@@ -1420,20 +1419,16 @@ def api_dashboard_month(request):
         # Apple Health may include the workouts and steps, so never add them to it
         burned_by_day.append(max(summary.active_calories if summary else 0, from_workouts + from_steps))
 
-        dur = session_duration_map.get(day, 0)
-        workouts.append(dur if dur else (1 if day in session_duration_map else 0))
-
     return JsonResponse({
         "labels": labels,
         "steps": steps,
-        "workouts": workouts,
+        "weeks": [weeks[ago] for ago in (4, 3, 2, 1, 0)],
+        "monday": monday.isoformat(),
         "weight": weight,
         "weighed": progress.weight_points(user, start, 30),
         "start": start.isoformat(),
-        "minutes": minutes,
-        "avgPerSession": round(minutes / len(timed)) if timed else 0,
         "burned": burned_by_day,
         # The loop above ends with today
         "burnedToday": {"workouts": from_workouts, "steps": from_steps, "total": burned_by_day[-1]},
-        "workoutDays": len(session_duration_map),
+        "workoutDays": len(trained),
     })

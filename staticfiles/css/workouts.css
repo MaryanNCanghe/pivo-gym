@@ -1161,8 +1161,6 @@
 
 .goal-info { flex: 1; min-width: 0; }
 .goal-message { color: var(--pebble); font-size: 1.05rem; font-weight: 700; line-height: 1.3; margin: 0 0 .35rem; }
-.goal-avg { color: var(--muted); font-size: .85rem; margin: 0; }
-.goal-avg strong { color: var(--pebble); }
 .edit-row { align-items: center; display: flex; gap: .5rem; }
 #goal-input:not([hidden]) { font-size: 1rem; height: 40px; margin-top: .6rem; text-align: center; width: 72px; }
 #goal-save:not([hidden]) { margin-top: .6rem; }
@@ -1172,9 +1170,13 @@
   gap: .25rem;
   grid-template-columns: repeat(7, 1fr);
   list-style: none;
-  margin: 0 0 1.1rem;
+  margin: 0 0 .6rem;
   padding: 0;
 }
+.goal-week button { background: none; border: 0; color: inherit; font: inherit; min-height: 60px; padding: 0; touch-action: manipulation; width: 100%; }
+.goal-week button:active span { transform: scale(.9); }
+.goal-week button:disabled { opacity: 1; }
+.goal-week li:has(button:disabled):not(.done, .today) { opacity: .6; }
 .goal-week li { color: var(--muted); font-size: .72rem; font-weight: 600; text-align: center; }
 .goal-week li.today { color: var(--olive); }
 .goal-week span {
@@ -1183,35 +1185,17 @@
   border-radius: 50%;
   color: #fff;
   display: flex;
-  font-size: .85rem;
-  height: 32px;
+  font-size: .95rem;
+  height: 38px;
   justify-content: center;
   margin: 0 auto .3rem;
-  width: 32px;
+  transition: background .2s, transform .1s;
+  width: 38px;
 }
 .goal-week li.done span { background: var(--olive); }
 .goal-week li.today:not(.done) span { background: #fff; box-shadow: inset 0 0 0 2px var(--olive); }
 
-.goal-session { border-top: 1px solid var(--border); padding-top: 1rem; }
-.goal-timer {
-  align-items: center;
-  color: var(--muted);
-  display: flex;
-  font-size: .88rem;
-  font-weight: 600;
-  gap: .5rem;
-  margin-bottom: .8rem;
-}
-.goal-timer #timerDisplay { font-size: 1.5rem; margin-left: auto; }
-.goal-timer-dot { background: var(--dusk); border-radius: 50%; height: 9px; width: 9px; }
-.running .goal-timer-dot { animation: goal-pulse 1.4s ease-in-out infinite; background: var(--olive); }
-@keyframes goal-pulse { 50% { opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { .running .goal-timer-dot { animation: none; } }
-
-.goal-buttons { display: grid; gap: .6rem; grid-template-columns: 1fr 1fr; }
-.goal-buttons .btn { border-radius: 999px; font-size: .9rem; min-height: 46px; padding: .5rem; width: 100%; }
-
-.goal-buttons .btn-secondary:disabled { background: var(--oat); border-color: var(--oat); color: var(--pebble); opacity: 1; }
+.goal-hint { color: var(--muted); font-size: .8rem; font-weight: 600; margin: 0; text-align: center; }
 
 @media (max-width: 640px) {
   .goal-ring { flex-basis: 108px; height: 108px; }

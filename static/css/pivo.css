@@ -37,6 +37,11 @@ html, body {
 :where(button, input, select, textarea) { accent-color: var(--olive); color: inherit; }
 :where(a, button, input, select, textarea):focus-visible { outline: 2px solid var(--olive); }
 
+/* The icons in _icons.html: as large as the text, in its colour */
+.icon { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; }
+.card-title .icon { margin-right: .25rem; }
+:is(.card-title, .alarm-icon, .recipe-no-photo, .book-empty-plate) .icon { color: var(--olive); }
+
 /* ===== Links ===== */
 a {
   color: var(--olive);

@@ -55,7 +55,7 @@ The app is designed for women, with a full pink and purple pastel theme througho
 
 `community.js` — Community feed: create posts, upload photos, paginated feed, like/unlike with live counts, inline comments with lazy loading, delete own posts
 
-`workouts.js` — Weekly summary chart, logging a session, updating the goal counter
+`workouts.js` — This week's days, marked with a tap, and the weekly goal
 
 `add-workout.js` — The workout builder where you pick exercises and set reps and weight
 
@@ -123,7 +123,7 @@ The app is designed for women, with a full pink and purple pastel theme througho
 
 `profile.html` — Avatar upload and progress photo gallery
 
-`workouts.html` — Workout list, weekly bar, and log session button
+`workouts.html` — Workout list, and the days of this week against the goal
 
 `add-workout.html` — Build or edit a workout template
 
@@ -245,7 +245,7 @@ Where to get them:
 
 Home (/): The first thing you see after logging in. Shows today's macro summary as a ring chart, a greeting, and quick links to every section.
 
-Workouts (/workouts/): Lists your saved workout templates and shows how many sessions you've logged this week against your weekly goal. Hit "Complete Day" to log one. The Add Workout page lets you search for exercises and build a routine from scratch.
+Workouts (/workouts/): Lists your saved workout templates and shows the days you trained this week against your weekly goal. Tap a day to mark it as done; the week starts again every Monday. The Add Workout page lets you search for exercises and build a routine from scratch.
 
 Meals (/meals/): The main nutrition page. You can log something quickly with the form, search any food to get its real macro data from the USDA database, or tap the camera icon to upload a photo and have Gemini read the macros off it. Use the date picker to look back at any previous day.
 

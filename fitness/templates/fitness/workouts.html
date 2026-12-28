@@ -19,7 +19,7 @@
 
 <section class="section goal-card">
     <div class="goal-head">
-      <h3 class="h5 m-0">Weekly sessions goal</h3>
+      <h3 class="h5 m-0">Weekly goal</h3>
       <button id="goal-toggle" class="goal-edit-link" type="button">Edit</button>
     </div>
 
@@ -36,33 +36,21 @@
         </svg>
         <div class="goal-ring-label">
           <strong id="goal-done">0</strong>
-          <span>of <span id="goal-target">0</span></span>
+          <span>of <span id="goal-target">3</span></span>
         </div>
       </div>
 
       <div class="goal-info">
         <p class="goal-message" id="goal-message"></p>
-        <p class="goal-avg">Average session <strong id="avg-duration">—</strong></p>
         <div class="edit-row">
-          <input id="goal-input" type="number" inputmode="numeric" min="1" max="14" value="3" class="form-control" aria-label="Sessions per week" hidden>
+          <input id="goal-input" type="number" inputmode="numeric" min="1" max="7" value="3" class="form-control" aria-label="Workout days per week" hidden>
           <button id="goal-save" type="button" hidden>Save</button>
         </div>
       </div>
     </div>
 
-    <ol class="goal-week" id="goal-week" aria-label="Sessions in the last 7 days"></ol>
-
-    <div id="session" class="goal-session">
-      <div class="goal-timer">
-        <span class="goal-timer-dot" aria-hidden="true"></span>
-        <span>Session time</span>
-        <span id="timerDisplay">00:00</span>
-      </div>
-      <div class="goal-buttons">
-        <button class="btn btn-secondary" id="logTodayBtn" type="button">Start Session</button>
-        <button class="btn btn-primary" id="completeDayBtn" type="button">Complete day</button>
-      </div>
-    </div>
+    <ol class="goal-week" id="goal-week" aria-label="This week"></ol>
+    <p class="goal-hint" id="goal-hint" role="status">Tap a day when you finish your workout</p>
   </section>
 
   <section class="section my-workouts" id="my-workouts">

@@ -14,6 +14,22 @@
   const isPhone = window.matchMedia("(pointer: coarse)").matches && "DeviceMotionEvent" in window;
   let counting = false, unsaved = 0, saving = false, gotMotion = false, saveTimer = null, wakeLock = null;
 
+  document.addEventListener("pivo:refresh", async () => {
+    const el = document.getElementById("steps-count");
+    if (!el || saving) return;
+    try {
+      const res = await fetch("/api/steps/today/", { cache: "no-store" });
+      if (!res.ok || saving) return;
+      const now = await res.json();
+      const kcal = document.getElementById("steps-kcal");
+      if (kcal) kcal.dataset.active = now.active;
+      showSteps(now.steps + unsaved);
+      boxes.forEach(box => {
+        if (box.dataset.synced && now.synced) box.querySelector("[data-status]").textContent = `✓ ${box.dataset.synced = now.synced}`;
+      });
+    } catch { /* offline: the next time will do */ }
+  });
+
   // ── iPhone ───────────────────────────────────────────────────
   function startIPhone() {
     const RUN = "shortcuts://run-shortcut?name=PivoWalk";

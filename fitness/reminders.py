@@ -33,8 +33,8 @@ CONTACT = "https://pivo-gym.vercel.app"
 # Only the browsers' own push services, so the server can't be pointed at other addresses
 PUSH_HOSTS = ("fcm.googleapis.com", "updates.push.services.mozilla.com", ".push.apple.com", ".notify.windows.com")
 TEXTS = {
-    Reminder.WATER: ("Time for water 💧", "Have a glass and log it in Pivo.", "/"),
-    Reminder.WORKOUT: ("You have a workout today 💪", "Tap to see your workout and get ready.", "/log-workout/"),
+    Reminder.WATER: ("Time for water", "Have a glass and log it in Pivo.", "/"),
+    Reminder.WORKOUT: ("You have a workout today", "Tap to see your workout and get ready.", "/log-workout/"),
 }
 
 
@@ -119,7 +119,7 @@ def _is_due(reminder, now, grace=GRACE):
 
 def _message(reminder):
     title, body, url = TEXTS.get(reminder.kind) or (
-        "Pivo reminder ⏰", f"Time for: {reminder.name}", f"/reminders/?ring={reminder.pk}")
+        "Pivo reminder", f"Time for: {reminder.name}", f"/reminders/?ring={reminder.pk}")
     return {"title": title, "body": body, "url": url, "tag": f"reminder-{reminder.pk}"}
 
 

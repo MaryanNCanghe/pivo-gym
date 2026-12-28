@@ -1,6 +1,7 @@
 document.addEventListener("DOMContentLoaded", () => {
   loadMonth();
   initWeightEdit();
+  document.addEventListener("pivo:refresh", loadMonth);
 });
 
 const charts = {};
@@ -125,9 +126,9 @@ function showMonth(data) {
 
   showWeight(data, days);
 
-  el("monthWorkouts").textContent = plural(data.workoutDays, "workout day");
-  el("monthWorkoutsNote").textContent = data.minutes ? `About ${plural(data.avgPerSession, "minute")} each time, ${data.minutes.toLocaleString()} in total`
-    : data.workoutDays ? "Tap Start Session when you train to see your minutes" : "Your next workout will show here.";
+  const target = weeklyGoal();
+  el("monthWorkouts").textContent = `${data.weeks.at(-1)} of ${target} this week`;
+  el("monthWorkoutsNote").textContent = `${plural(data.workoutDays, "workout day")} in the last 30 days. Dashed line: your weekly goal.`;
 
   const walked = data.steps.filter(n => n > 0);
   const goal = Number(el("stepsChart").dataset.goal);
@@ -142,14 +143,15 @@ function showMonth(data) {
     : `Workouts ${workouts.toLocaleString()}, steps ${steps.toLocaleString()}. Estimated from your minutes and weight.`;
 
   if (typeof Chart === "undefined") return;
-  // A day marked complete without the timer has no minutes, and still gets a small bar
-  draw("workoutsChart", days, { ...bar, data: data.workouts.map(v => v || null), minBarLength: 8 },
-    { min: 0, suggestedMax: 30, ticks: { callback: v => `${v} min` } },
-    v => v > 1 ? plural(v, "minute") : "Workout done");
+  const dashed = (value, count) => ({ type: "line", data: Array(count).fill(value), borderColor: "#9e6882", borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 0 });
+  const [wy, wm, wd] = data.monday.split("-").map(Number);
+  const weeks = data.weeks.map((_, i) => i === 4 ? "This week" : new Date(wy, wm - 1, wd - 7 * (4 - i)).toLocaleDateString("en", { month: "short", day: "numeric" }));
+  draw("workoutsChart", weeks, { ...bar, barPercentage: .5, data: data.weeks },
+    { min: 0, suggestedMax: Math.max(4, target + 1), ticks: { precision: 0 } }, v => plural(v, "workout day"), [dashed(target, 5)]);
   draw("stepsChart", days, { ...bar, data: data.steps.map(v => v || null) },
     { min: 0, suggestedMax: goal, ticks: { callback: v => v >= 1000 ? `${v / 1000}k` : v } },
     v => plural(v, "step"),
-    [{ type: "line", data: days.map(() => goal), borderColor: "#9e6882", borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 0 }]);
+    [dashed(goal, days.length)]);
   draw("burnedChart", days, { ...bar, data: data.burned.map(v => v || null) },
     { min: 0, suggestedMax: 200, ticks: { callback: v => `${v} kcal` } }, v => `${v.toLocaleString()} kcal`);
 }

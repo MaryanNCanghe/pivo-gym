@@ -158,5 +158,5 @@ def announce(user=None):
 
 
 def message(fast):
-    return {"title": f"You reached your {fast.goal_hours}-hour fast 🎉",
+    return {"title": f"You reached your {fast.goal_hours}-hour fast",
             "body": "You can eat whenever you're ready. Tap to end your fast.", "url": "/#fasting", "tag": "fasting"}

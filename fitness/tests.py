@@ -261,12 +261,42 @@ class WorkoutTests(PivoTestCase):
         self.assertEqual(self.post_json(url, self.payload).status_code, 200)
         self.assertEqual(w.exercises.count(), 2)
 
-    def test_dashboard_average_counts_every_session(self):
+    def test_dashboard_counts_workout_days(self):
         today = timezone.localdate()
         for days_ago, minutes in [(0, 30), (0, 60), (1, 30), (2, 0), (40, 200)]:
             WorkoutSession.objects.create(user=self.user, date=today - timedelta(days=days_ago), duration_minutes=minutes)
         data = self.client.get("/api/dashboard/month/").json()
-        self.assertEqual([data[k] for k in ("avgPerSession", "minutes", "workoutDays")], [40, 120, 3])
+        self.assertEqual([data[k] for k in ("workoutDays",)] + [sum(data["weeks"])], [3, 3])
+
+    def test_mark_days_of_this_week(self):
+        from datetime import datetime, timezone as tz
+        from unittest.mock import patch
+        def at(day):   # July 2026: the 1st is a Wednesday
+            return patch("django.utils.timezone.now", return_value=datetime(2026, 7, day, 12, tzinfo=tz.utc))
+        def mark(day, done=True, status=200):
+            r = self.post_json("/api/workouts/mark-day/", {"date": f"2026-07-{day:02}", "done": done})
+            self.assertEqual(r.status_code, status)
+            return r.json()
+        with at(8):
+            self.client.force_login(self.user)
+            self.assertEqual([d["label"] for d in mark(6)["days"]], ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
+            self.assertEqual(mark(6)["done"], 1)                 # twice is still one
+            self.assertEqual(mark(8)["done"], 2)
+            self.assertEqual(self.client.get("/api/dashboard/month/").json()["weeks"], [0, 0, 0, 0, 2])
+            self.assertEqual(mark(6, False)["done"], 1)
+            WorkoutSession.objects.create(user=self.user, date=date(2026, 7, 7), duration_minutes=20)
+            self.assertIn("minutes", mark(7, False, 409)["error"])  # its minutes are kept
+            mark(9, status=400)                                   # tomorrow
+            mark(5, status=400)                                   # last week
+            self.assertEqual(self.post_json("/api/workouts/mark-day/", []).status_code, 400)
+        with at(13):                                              # Monday
+            self.client.force_login(self.user)
+            self.assertEqual(self.client.get("/api/workouts/weekly-summary/").json()["done"], 0)
+            self.assertEqual(self.client.get("/api/dashboard/month/").json()["weeks"], [0, 0, 0, 2, 0])
+
+    def test_newest_steps(self):
+        self.post_json("/steps/add/", {"steps": 4321})
+        self.assertEqual(self.client.get("/api/steps/today/").json(), {"steps": 4321, "active": 0, "synced": ""})
 
     def test_video_workout_is_one_growing_session(self):
         first = self.post_json("/api/workouts/log-session/", {"duration_minutes": 15}).json()["session"]

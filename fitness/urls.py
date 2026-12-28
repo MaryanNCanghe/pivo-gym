@@ -91,6 +91,8 @@ urlpatterns = [
     path("api/workouts/add/<int:id>/", views.api_add_to_workout, name="api_add_to_workout"),
     path("api/workouts/delete/<int:id>/", views.api_delete_workout, name="api_delete_workout"),
     path("api/workouts/log-session/", views.api_log_session, name="api_log_session"),
+    path("api/workouts/mark-day/", views.api_mark_day, name="api_mark_day"),
+    path("api/steps/today/", views.steps_now, name="steps_now"),
     path("api/workouts/weekly-summary/", views.api_weekly_summary, name="api_weekly_summary"),
     path("api/workouts/update/<int:id>/", views.api_update_workout, name="api_update_workout"),
 

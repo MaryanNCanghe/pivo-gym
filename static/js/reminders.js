@@ -159,10 +159,10 @@
     const file = el("input", { type: "file", accept: "audio/*", className: "form-control" });
     const songNote = el("p", { className: "rem-note" });
     const songBox = el("div", {}, el("label", {}, "Choose a song from your phone", file), songNote);
-    const listen = el("button", { type: "button", className: "rem-add", textContent: "▶ Listen" });
+    const listen = el("button", { type: "button", className: "rem-add", textContent: "Listen" });
     let playing = false;
 
-    const silence = () => { PivoAlarm.stop(); playing = false; listen.textContent = "▶ Listen"; };
+    const silence = () => { PivoAlarm.stop(); playing = false; listen.textContent = "Listen"; };
     async function showSong() {
       songBox.hidden = sound.value !== PivoAlarm.OWN;
       listen.hidden = !sound.value;
@@ -179,7 +179,7 @@
     listen.onclick = async () => {
       if (playing) { silence(); return; }
       playing = await PivoAlarm.play(sound.value);
-      if (playing) listen.textContent = "■ Stop";
+      if (playing) listen.textContent = "Stop";
     };
 
     const cancel = el("button", { type: "button", className: "rem-add", textContent: "Cancel" });

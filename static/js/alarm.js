@@ -94,7 +94,9 @@ const PivoAlarm = (() => {
       jsonPost(`/api/reminders/${reminder.id}/done/`).catch(() => {});   // stops the repeats
     };
     dialog.onclose = () => { stop(); dialog.remove(); dialog = null; };
-    dialog.append(make("div", "⏰", "alarm-icon"), make("h2", reminder.name), make("p", `It's ${reminder.time}`), done, listen);
+    const symbol = make("div", "", "alarm-icon");
+    symbol.append(icon("alarm"));
+    dialog.append(symbol, make("h2", reminder.name), make("p", `It's ${reminder.time}`), done, listen);
     document.body.append(dialog);
     dialog.showModal();
     if (reminder.sound) listen.hidden = await play(reminder.sound);

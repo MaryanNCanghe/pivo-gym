@@ -52,7 +52,7 @@
       const start = Date.parse(running.start), passed = now() - start, goal = running.goal * HOUR;
       part = passed / goal;
       hours = passed / HOUR;
-      label = hours >= (running.goal < 24 ? 24 : 25) ? "Please eat" : part >= 1 ? "Goal reached 🎉" : "Fasting";
+      label = hours >= (running.goal < 24 ? 24 : 25) ? "Please eat" : part >= 1 ? "Goal reached" : "Fasting";
       time = clock(passed);
       left = part >= 1 ? `${span(passed - goal)} over` : `${span(goal - passed)} left`;
       main = stageAt(hours).name;

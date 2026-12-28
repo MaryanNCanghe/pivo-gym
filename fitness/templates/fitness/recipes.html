@@ -43,7 +43,7 @@
       {% if r.cover_url %}
         <img src="{{ r.cover_url }}" alt="{{ r.name }}" loading="lazy">
       {% else %}
-        <div class="recipe-no-photo" aria-hidden="true">🍽️</div>
+        <div class="recipe-no-photo" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-meal"/></svg></div>
       {% endif %}
       <div class="recipe-card-body">
         <div class="recipe-badges">

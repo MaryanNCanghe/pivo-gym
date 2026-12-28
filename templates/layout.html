@@ -31,6 +31,7 @@
 
 <body{% if user.is_authenticated %} class="has-bottom-nav"{% endif %}>
 
+{% include "fitness/_icons.html" %}
 <div class="app-scroll" id="appScroll">
 {% if user.is_authenticated %}
 <nav class="navbar"

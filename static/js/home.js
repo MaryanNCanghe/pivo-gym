@@ -25,29 +25,30 @@
   }
 })();
 
-(async () => {
+(() => {
   "use strict";
-  const ICONS = { workout: "💪", medication: "💊", water: "💧" };
   const list = document.getElementById("todayList"), note = document.getElementById("todayNote");
-  try {
-    const res = await fetch("/api/reminders/today/", { cache: "no-store" });
-    if (!res.ok) throw new Error(res.status);
-    const { day, items } = await res.json();   // day is empty for today
-    list.replaceChildren(...items.map(item => {
-      const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
-      const icon = make("span", item.done ? "✅" : ICONS[item.kind]);
-      icon.ariaHidden = "true";
-      const text = document.createElement("div");
-      text.append(make("b", item.name), make("small", item.done ? "Done" : [day, item.time].filter(Boolean).join(", ") || "Today"));
-      const row = make("li", "");
-      row.className = item.done ? "done" : "";
-      row.append(icon, text);
-      return row;
-    }));
-    if (list.scrollHeight > list.clientHeight) list.tabIndex = 0;   // the arrow keys scroll it too
-    note.textContent = items.length ? "" : "No reminders yet. Tap to add one.";
-  } catch (err) {
-    note.textContent = "Couldn't load your reminders.";
-    console.error("Reminders error:", err);
+  async function load() {
+    try {
+      const res = await fetch("/api/reminders/today/", { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status);
+      const { day, items } = await res.json();   // day is empty for today
+      list.replaceChildren(...items.map(item => {
+        const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+        const text = document.createElement("div");
+        text.append(make("b", item.name), make("small", item.done ? "Done" : [day, item.time].filter(Boolean).join(", ") || "Today"));
+        const row = make("li", "");
+        row.className = item.done ? "done" : "";
+        row.append(icon(item.done ? "check" : item.kind), text);
+        return row;
+      }));
+      if (list.scrollHeight > list.clientHeight) list.tabIndex = 0;   // the arrow keys scroll it too
+      note.textContent = items.length ? "" : "No reminders yet. Tap to add one.";
+    } catch (err) {
+      note.textContent = "Couldn't load your reminders.";
+      console.error("Reminders error:", err);
+    }
   }
+  load();
+  document.addEventListener("pivo:refresh", load);
 })();

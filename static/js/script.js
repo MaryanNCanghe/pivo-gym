@@ -109,3 +109,28 @@ function showSteps(steps, goal) {
   document.dispatchEvent(new Event('pivo:steps'));
 }
 showSteps();
+
+// An icon from _icons.html, as an element
+function icon(name) {
+  const box = document.createElement('template');
+  box.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  return box.content.firstChild;
+}
+
+// Workout days per week, chosen on the Workouts page and kept on this device
+const weeklyGoal = () => Math.min(7, Number(localStorage.getItem('weeklyGoalTarget')) || 3);
+
+// Pages that stay open ask for new numbers every 10 minutes, and when the user comes back to Pivo
+(() => {
+  const EVERY = 10 * 60 * 1000;
+  let last = Date.now();
+  const refresh = () => {
+    if (document.hidden) return;
+    last = Date.now();
+    document.dispatchEvent(new Event('pivo:refresh'));
+  };
+  setInterval(refresh, EVERY);
+  document.addEventListener('visibilitychange', () => { if (Date.now() - last > 5000) refresh(); });
+  // A page brought back by the Back button still shows its old numbers
+  window.addEventListener('pageshow', e => { if (e.persisted) refresh(); });
+})();
