@@ -10,7 +10,7 @@
     <button class="book-add" id="addRecipeToggle" type="button" aria-expanded="false" aria-controls="addRecipeForm">＋ Add Recipe</button>
   </header>
 
-  <form id="addRecipeForm" method="post" enctype="multipart/form-data"
+  <form id="addRecipeForm" data-keep method="post" enctype="multipart/form-data"
         action="{% url 'add_recipe' %}" hidden>
     {% csrf_token %}
     <label class="book-field">Recipe name

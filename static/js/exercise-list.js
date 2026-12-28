@@ -18,8 +18,9 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     filters = new URLSearchParams(new FormData(form));
     startList();
+    keepList();
   });
-  byId("exercise-more").addEventListener("click", loadPage);
+  byId("exercise-more").addEventListener("click", () => loadPage().then(keepList));
 
   const results = byId("exercise-results");
   results.addEventListener("click", e => {
@@ -40,18 +41,41 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.closest(".modal-add")) addToWorkout(openedExercise, byId("modal-form"));
   });
 
-  document.querySelectorAll(".list-tabs button").forEach((tab, i, tabs) => tab.addEventListener("click", () => {
+  const tabs = document.querySelectorAll(".list-tabs button");
+  const showTab = () => tabs.forEach(t => {
+    t.classList.toggle("active", t.dataset.added === onlyAdded);
+    t.setAttribute("aria-pressed", t.dataset.added === onlyAdded);
+  });
+  tabs.forEach(tab => tab.addEventListener("click", () => {
     onlyAdded = tab.dataset.added;
-    tabs.forEach(t => {
-      t.classList.toggle("active", t === tab);
-      t.setAttribute("aria-pressed", t === tab);
-    });
+    showTab();
     startList();
+    keepList();
   }));
 
   loaded = loadWorkouts().catch(() => {});
-  startList();
+  openKeptList(form, showTab);
 });
+
+const keepList = () => Keep.set("list", { filters: filters.toString(), onlyAdded, pages: Math.max(1, page) });
+
+// The search, the tab and as many exercises as before
+async function openKeptList(form, showTab) {
+  const kept = Keep.get("list");
+  if (kept) {
+    filters = new URLSearchParams(kept.filters);
+    filters.forEach((value, name) => { if (form.elements[name]) form.elements[name].value = value; });
+    onlyAdded = kept.onlyAdded;
+    showTab();
+  }
+  await startList();
+  const mine = request;
+  while (kept && page && page < kept.pages && request - mine < kept.pages && !byId("exercise-more").hidden) {
+    const before = page;
+    await loadPage();
+    if (page === before) break;   // no connection, or the user searched for something else
+  }
+}
 
 // Coming back with the browser's Back button: the workouts may have changed
 window.addEventListener("pageshow", e => { if (e.persisted) loadWorkouts().catch(() => {}); });
@@ -99,7 +123,7 @@ function startList() {
   byId("exercise-count").textContent = "";
   byId("exercise-results").innerHTML = "<p>Loading…</p>";
   byId("exercise-more").hidden = true;
-  loadPage();
+  return loadPage();
 }
 
 async function loadPage() {

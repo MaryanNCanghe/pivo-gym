@@ -24,6 +24,8 @@
 
   <div class="card">
 
+    <p id="kept-note" class="kept-note" role="status" hidden>We kept your unsaved changes. <button type="button" id="kept-discard">Start over</button></p>
+
     <label for="workout-name">Workout name</label>
     <input id="workout-name" placeholder="Push Day">
 
@@ -52,6 +54,7 @@
 
     <input
       id="exercise-search"
+      data-keep
       placeholder="Search exercise…"
       aria-label="Search exercise"
     >

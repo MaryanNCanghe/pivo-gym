@@ -38,7 +38,7 @@
     <h3 class="card-title">Group chats</h3>
     <button type="button" id="groupNewBtn" class="btn-primary-min challenge-new-btn" aria-label="New group" aria-expanded="false" aria-controls="groupNew">＋ New<span class="challenge-new-word"> Group</span></button>
   </div>
-  <form id="groupNew" class="group-new" hidden>
+  <form id="groupNew" data-keep class="group-new" hidden>
     <input name="tag" class="form-control" maxlength="40" placeholder="#morningrun" aria-label="Tag" autocapitalize="none" autocomplete="off" required>
     <input name="description" class="form-control" maxlength="140" placeholder="What is it about? (optional)" aria-label="What is it about?">
     <small id="groupNewError" role="alert"></small>
@@ -55,7 +55,7 @@
     <button type="button" class="btn-primary-min challenge-new-btn" aria-label="New challenge" onclick="document.getElementById('challengeForm').hidden=!document.getElementById('challengeForm').hidden">＋ New<span class="challenge-new-word"> Challenge</span></button>
   </div>
 
-  <div id="challengeForm" hidden style="background:var(--ivory);border:1px solid var(--border);border-radius:12px;padding:1rem;margin-bottom:1rem;">
+  <div id="challengeForm" data-keep hidden style="background:var(--ivory);border:1px solid var(--border);border-radius:12px;padding:1rem;margin-bottom:1rem;">
     <div class="d-grid" style="gap:.6rem;">
       <input id="challengeTitle" class="form-control" placeholder="Challenge title (e.g. 10k steps every day)" maxlength="120">
       <textarea id="challengeDesc" class="form-control" rows="2" placeholder="Describe the challenge (optional)"></textarea>
@@ -85,7 +85,7 @@
 <div class="section comm-compose" id="composeBox">
   <div class="comm-compose-top">
     <div id="composeAvatar" class="comm-avatar"></div>
-    <textarea id="postContent" class="comm-textarea" placeholder="What's on your mind? Add a #topic" rows="2"{% if topic %} data-topic="{{ topic }}"{% endif %}></textarea>
+    <textarea id="postContent" data-keep class="comm-textarea" placeholder="What's on your mind? Add a #topic" rows="2"{% if topic %} data-topic="{{ topic }}"{% endif %}></textarea>
   </div>
 
   <div id="imagePreviewWrap" hidden>

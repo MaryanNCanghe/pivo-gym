@@ -33,7 +33,7 @@ CONTACT = "https://pivo-gym.vercel.app"
 # Only the browsers' own push services, so the server can't be pointed at other addresses
 PUSH_HOSTS = ("fcm.googleapis.com", "updates.push.services.mozilla.com", ".push.apple.com", ".notify.windows.com")
 TEXTS = {
-    Reminder.WATER: ("Time for water", "Have a glass and log it in Pivo.", "/"),
+    Reminder.WATER: ("Time for water", "Have a glass and log it in Pivo.", "/#water"),
     Reminder.WORKOUT: ("You have a workout today", "Tap to see your workout and get ready.", "/log-workout/"),
 }
 

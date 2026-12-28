@@ -1298,3 +1298,7 @@
 .ex-preview-btn svg { position: relative; }
 @media (prefers-reduced-motion: reduce) { .ex-preview-btn g, .ex-preview-btn::before { transition: none; } }
 .ex-preview-btn svg { height: 16px; width: 16px; }
+
+/* Add and edit workout: changes from before are still there */
+.kept-note { background: var(--oat); border-radius: 12px; color: var(--pebble); font-size: .85rem; font-weight: 600; margin: 0 0 1rem; padding: .6rem .9rem; }
+.kept-note button { background: none; border: 0; color: #b0126a; font: inherit; min-height: 32px; padding: 0 .2rem; text-decoration: underline; }

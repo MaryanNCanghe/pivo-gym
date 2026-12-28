@@ -12,7 +12,7 @@
   <h1>{% if editing %}Your details{% else %}About you{% endif %}</h1>
   <p>We use these to work out the calories you burn.</p>
 
-  <form method="post">
+  <form method="post" id="detailsForm" data-keep>
     {% csrf_token %}
 
     <div class="numbers">

@@ -1,7 +1,5 @@
 document.addEventListener("DOMContentLoaded", async () => {
 
-  console.log("✅ log-workout.js running");
-
   const container = document.getElementById("workout-list");
   if (!container) return;
 
@@ -50,6 +48,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       </div>
     `).join("");
+    // Those that were open before
+    (Keep.get("opened") || []).forEach(id => {
+      const btn = document.getElementById(`workout-expand-${id}`)?.closest(".workout-card").querySelector(".btn-view");
+      if (btn) toggleWorkout(id, btn);
+    });
 
   } catch (err) {
     console.error(err);
@@ -73,6 +76,8 @@ function weightsText([, before]) {
 async function toggleWorkout(id, btn) {
 
   const el = document.getElementById(`workout-expand-${id}`);
+  const others = (Keep.get("opened") || []).filter(other => other !== id);
+  Keep.set("opened", el.classList.contains("open") ? others : [...others, id]);
 
   if (el.classList.contains("open")) {
     el.classList.remove("open");

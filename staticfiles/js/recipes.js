@@ -22,6 +22,7 @@
       btn.classList.add("active");
       activeGoal = btn.dataset.value;
       applyFilters();
+      Keep.set("filters", [activeGoal, activeMeal]);
     });
   });
 
@@ -34,6 +35,14 @@
       btn.classList.add("active");
       activeMeal = btn.dataset.value;
       applyFilters();
+      Keep.set("filters", [activeGoal, activeMeal]);
+    });
+  });
+
+  // The filters chosen before
+  (Keep.get("filters") || []).forEach(function (value, i) {
+    document.querySelectorAll((i ? "#mealFilters" : "#goalFilters") + " .filter-btn").forEach(function (b) {
+      if (value !== "all" && b.dataset.value === value) b.click();
     });
   });
 

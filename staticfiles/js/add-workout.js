@@ -169,6 +169,34 @@ function removeExercise(index) {
 }
 
 
+// ── Unsaved changes, kept until the workout is saved ──────────
+let savedAs = null;   // the workout as it was loaded
+
+const builderState = () => ({
+  name: byId("workout-name").value,
+  days: [...document.querySelectorAll(".day-btn.active")].map(b => b.dataset.day),
+  exercises: exercises.map(({ seen, ...ex }) => ex),
+});
+// Only what the user can change
+const builderKey = s => JSON.stringify([s.name, s.days, s.exercises.map(ex =>
+  [ex.name, ex.sets.map(x => [x.reps || 0, x.reps_max || 0, x.minutes || 0, x.weight_value || 0])])]);
+
+function keepChanges() {
+  savedAs = builderKey(builderState());
+  const kept = Keep.draft("workout");
+  // When it was saved from somewhere else meanwhile, the saved one counts
+  if (kept?.savedAs === savedAs) {
+    byId("workout-name").value = kept.name;
+    document.querySelectorAll(".day-btn").forEach(b => b.classList.toggle("active", kept.days.includes(b.dataset.day)));
+    exercises = kept.exercises;
+    byId("kept-note").hidden = false;
+  }
+  Keep.watch("workout", () => {
+    const now = builderState();
+    return builderKey(now) === savedAs ? null : { ...now, savedAs };
+  });
+}
+
 async function loadWorkout(id) {
   try {
     const res = await fetch(`/api/workouts/get/${id}/`, { cache: "no-store" });
@@ -195,6 +223,7 @@ async function loadWorkout(id) {
       sets: ex.sets || []
     }));
 
+    keepChanges();
     renderSelectedExercises();
 
   } catch (err) {
@@ -215,8 +244,13 @@ document.addEventListener("DOMContentLoaded", () => {
     // Back button: exercises may have been added from the library meanwhile, and saving old ones would lose them
     window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   } else {
+    keepChanges();
     renderSelectedExercises();
   }
+  byId("kept-discard").addEventListener("click", () => {
+    Keep.finish();
+    location.reload();
+  });
 
   document.querySelectorAll(".day-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -258,6 +292,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
+      Keep.finish();
       window.location.href = "/log-workout/";
     });
 
