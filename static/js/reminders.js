@@ -272,7 +272,7 @@
         show(/iPhone|iPad/.test(navigator.userAgent) && !installed
           ? "To get reminders on your iPhone, add Pivo to your home screen first: in Safari, tap Share, then Add to Home Screen. Then open Pivo from there."
           : "This browser can't show notifications.");
-      } else if (Notification.permission === "granted") show("✓ Notifications are on for this device.");
+      } else if (Notification.permission === "granted") show("✓ Notifications are on for this device. With Pivo closed you hear your phone's own short sound, and nothing when it is on silent.");
       else if (Notification.permission === "denied") show("Notifications are blocked. Allow them for Pivo in your phone's settings.");
       else show("Pivo needs your permission to send reminders.", "Turn on notifications");
     }

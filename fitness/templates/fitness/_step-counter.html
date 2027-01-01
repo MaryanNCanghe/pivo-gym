@@ -2,6 +2,7 @@
 <div class="step-counter" data-step-counter data-shortcut="{% firstof shortcut_link shortcut_page %}"{% if steps_synced %} data-synced="{{ steps_synced|date:'j M, H:i' }}"{% endif %} hidden>
   <button type="button" class="btn-primary-min step-connect" data-connect>Connect your steps</button>
   <p class="step-status" data-status role="status"></p>
+  <p class="step-stale" data-stale hidden>Last sent <span data-sent></span>. <a href="{% url 'steps' %}#auto">Make it automatic</a></p>
   <p class="step-help" data-help hidden>
     <a href="{% firstof shortcut_link shortcut_page %}" data-again>Add shortcut again</a>
     <a href="https://apps.apple.com/app/shortcuts/id915249334">Get Shortcuts app</a>

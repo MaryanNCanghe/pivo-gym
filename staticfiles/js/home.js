@@ -1,7 +1,7 @@
 /* The Macros and Reminders cards on the home page. */
 (async () => {
   "use strict";
-  const COLOURS = { protein: "#e91e8c", carbs: "#f8bbd9", fat: "#9c27b0" };
+  const COLOURS = { protein: "var(--protein)", carbs: "var(--carbs)", fat: "var(--fat)" };
   try {
     const res = await fetch("/meals/day/", { cache: "no-store" });
     if (!res.ok) throw new Error(res.status);

@@ -14,12 +14,13 @@
   const isPhone = window.matchMedia("(pointer: coarse)").matches && "DeviceMotionEvent" in window;
   let counting = false, unsaved = 0, saving = false, gotMotion = false, saveTimer = null, wakeLock = null;
 
-  document.addEventListener("pivo:refresh", async () => {
+  /** Shows the newest steps Pivo has. Resolves to them, or null without a connection. */
+  async function refresh() {
     const el = document.getElementById("steps-count");
-    if (!el || saving) return;
+    if (!el || saving) return null;
     try {
       const res = await fetch("/api/steps/today/", { cache: "no-store" });
-      if (!res.ok || saving) return;
+      if (!res.ok || saving) return null;
       const now = await res.json();
       const kcal = document.getElementById("steps-kcal");
       if (kcal) kcal.dataset.active = now.active;
@@ -27,8 +28,12 @@
       boxes.forEach(box => {
         if (box.dataset.synced && now.synced) box.querySelector("[data-status]").textContent = `✓ ${box.dataset.synced = now.synced}`;
       });
-    } catch { /* offline: the next time will do */ }
-  });
+      return now;
+    } catch {
+      return null;   // the next time will do
+    }
+  }
+  document.addEventListener("pivo:refresh", refresh);
 
   // ── iPhone ───────────────────────────────────────────────────
   function startIPhone() {
@@ -50,6 +55,20 @@
       if (!document.hidden && away) location.reload();
     });
 
+    // On the Steps page: how to let the iPhone send them by itself
+    function showAutomatic(key) {
+      const section = document.getElementById("auto");
+      if (!section) return;
+      section.hidden = false;
+      if (location.hash === "#auto") section.scrollIntoView();
+      document.getElementById("autoSend").onclick = () => { away = true; run(key); };
+      const copy = document.getElementById("autoCopy");
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(key); copy.textContent = "Copied ✓"; } catch { copy.textContent = "Couldn't copy. Try again"; }
+        setTimeout(() => { copy.textContent = "Copy my code"; }, 2500);
+      };
+    }
+
     boxes.forEach(box => {
       const main = box.querySelector("[data-connect]");
       const status = box.querySelector("[data-status]");
@@ -60,7 +79,18 @@
         main.textContent = "Update steps";
         status.textContent = `✓ ${box.dataset.synced}`;
         localStorage.removeItem(TRIED);
-        main.onclick = () => { away = true; run(key); };
+        // Stays in Pivo. Only the iPhone itself can send newer steps: a web app can't read Apple Health
+        main.onclick = async () => {
+          main.disabled = true;
+          main.textContent = "Updating…";
+          const now = await refresh();
+          main.textContent = now ? "Updated ✓" : "No connection";
+          const stale = box.querySelector("[data-stale]");
+          stale.hidden = !(now?.minutes_ago > 15);
+          if (now) stale.querySelector("[data-sent]").textContent = now.synced;
+          setTimeout(() => { main.textContent = "Update steps"; main.disabled = false; }, 1500);
+        };
+        showAutomatic(key);
         return;
       }
       // Second tap: hands the key to the shortcut, which remembers it

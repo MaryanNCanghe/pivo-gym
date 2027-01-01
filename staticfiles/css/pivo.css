@@ -15,6 +15,10 @@
 
   --border: #f5c6dc;
 
+  --protein: #e91e8c;   /* the rings on Home and Meals read these too */
+  --carbs: #f8bbd9;
+  --fat: #9c27b0;
+
   --radius: 12px;
   --radius-sm: 8px;
 
@@ -392,7 +396,9 @@ main > .section:has(> .flat-page) { background: none; border: 0; box-shadow: non
 .step-status { margin: .6rem 0 0; font-size: .88rem; font-weight: 600; color: var(--muted); }
 .step-status:empty { display: none; }
 .step-help { display: flex; justify-content: center; gap: 1.25rem; margin: .5rem 0 0; font-size: .82rem; }
-.step-help[hidden] { display: none; }
+.step-help[hidden], .step-stale[hidden] { display: none; }
+.step-stale { margin: .5rem 0 0; font-size: .82rem; color: var(--muted); }
+.step-stale a { font-weight: 700; text-decoration: underline; }
 .step-help a { color: var(--olive); font-weight: 600; }
 
 /* Alarm, on any page */
@@ -428,15 +434,15 @@ main > .section:has(> .flat-page) { background: none; border: 0; box-shadow: non
 }
 
 .macro-row.protein .bar div{
-  background:var(--fern);
+  background:var(--protein);
 }
 
 .macro-row.carbs .bar div{
-  background:var(--dusk);
+  background:var(--carbs);
 }
 
 .macro-row.fat .bar div{
-  background:var(--olive);
+  background:var(--fat);
 }
 
 .macro-row small{

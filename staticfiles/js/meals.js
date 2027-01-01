@@ -31,7 +31,7 @@ document.addEventListener("DOMContentLoaded", () => {
           data: empty ? [1] : dataset,
           backgroundColor: empty
             ? ["#fce4ef"]
-            : ["#e91e8c", "#f8bbd9", "#9c27b0"],
+            : ["--protein", "--carbs", "--fat"].map(name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()),
           borderWidth: empty ? 2 : 0,
           borderColor: "#f5c6dc",
           cutout: "70%"

@@ -76,6 +76,7 @@ urlpatterns = [
     path("api/reminders/send/", reminders.send_due, name="send_reminders"),
 
     path("api/fasting/", fasting.state, name="api_fasting"),
+    path("api/fasting/history/", fasting.history, name="fasting_history"),
     path("api/fasting/start/", fasting.change, {"action": "start"}, name="fasting_start"),
     path("api/fasting/edit/", fasting.change, {"action": "edit"}, name="fasting_edit"),
     path("api/fasting/end/", fasting.change, {"action": "end"}, name="fasting_end"),

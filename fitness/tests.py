@@ -296,7 +296,7 @@ class WorkoutTests(PivoTestCase):
 
     def test_newest_steps(self):
         self.post_json("/steps/add/", {"steps": 4321})
-        self.assertEqual(self.client.get("/api/steps/today/").json(), {"steps": 4321, "active": 0, "synced": ""})
+        self.assertEqual(self.client.get("/api/steps/today/").json(), {"steps": 4321, "active": 0, "synced": "", "minutes_ago": None})
 
     def test_video_workout_is_one_growing_session(self):
         first = self.post_json("/api/workouts/log-session/", {"duration_minutes": 15}).json()["session"]
@@ -695,6 +695,32 @@ class ReminderTests(PivoTestCase):
         self.client.force_login(self.user)   # the July session has expired by now
         return res
 
+    def test_alarm_waits_for_the_user(self):
+        pill = self.add(kind="medication", name="Iron", time="09:00").json()["id"]
+        def waiting(*when):
+            with self.at(*when):
+                self.client.force_login(self.user)
+                return self.client.get("/api/reminders/").json()["reminders"][0]["waiting"]
+        self.assertFalse(waiting(2026, 7, 1, 6, 59))
+        self.assertTrue(waiting(2026, 7, 1, 7, 20))    # 09:20 in Paris
+        self.assertFalse(waiting(2026, 7, 1, 7, 31))
+        self.send(2026, 7, 1, 7, 2)                    # also after the notification, until Done
+        self.assertTrue(waiting(2026, 7, 1, 7, 20))
+        with self.at(2026, 7, 1, 7, 21):
+            self.post_json(f"/api/reminders/{pill}/done/", {})
+        self.assertFalse(waiting(2026, 7, 1, 7, 22))
+        with self.at(2026, 7, 2, 7, 10):               # saved after its time: starts tomorrow
+            self.client.force_login(self.user)
+            self.assertFalse(self.post_json("/api/reminders/save/", {"id": pill, "time": "09:00"}).json()["waiting"])
+
+    def test_new_reminder_is_noticed_at_once(self):
+        Fast.objects.all().delete()
+        self.client.force_login(self.user)
+        self.post_json("/api/reminders/subscribe/", self.push)
+        self.assertEqual(self.send(2026, 7, 1, 7, 0), [])    # nothing due: quiet for a while
+        self.add(kind="medication", name="Iron", time="09:02")
+        self.assertEqual(self.send(2026, 7, 1, 7, 2), ["Time for: Iron"])
+
     def test_today_on_the_home_page(self):
         def today(*when):
             with self.at(*when):
@@ -852,14 +878,40 @@ class FastingTests(PivoTestCase):
         self.do("start", goal=12)
         self.assertEqual(self.do("end")["count"], 0)
 
+    def fast(self, start, end, goal=14):
+        """Days ago and the hour, like (1, 20.5) for yesterday at 20:30"""
+        def at(when):
+            noon = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+            return noon - timedelta(days=when[0]) + timedelta(hours=when[1])
+        return Fast.objects.create(user=self.user, start=at(start), end=end and at(end), goal_hours=goal)
+
     def test_streak(self):
-        for days_ago, hours in [(0, 14), (1, 15), (2, 9), (3, 16)]:
-            end = self.now - timedelta(days=days_ago)
-            Fast.objects.create(user=self.user, start=end - timedelta(hours=hours), end=end, goal_hours=14)
+        self.fast((6, 20), (5, 12), 16)        # no fast the day after: a new streak
+        self.fast((4, 23), (3, 8), 14)   # 9 of 14 hours
+        self.fast((3, 20), (2, 12), 16)
+        self.fast((2, 20), (1, 12.1), 18)      # 16 of 18 hours
         state = self.client.get("/api/fasting/").json()
-        self.assertEqual(state["streak"], 2)
-        self.assertEqual([(d["hours"], d["reached"]) for d in state["week"][-4:]],
-                         [(16, True), (9, False), (15, True), (14, True)])
+        self.assertEqual(state["streak"], 3)
+        self.assertEqual([(d["hours"], d["reached"]) for d in state["week"][-6:]],
+                         [(16, True), (0, False), (9, True), (16, True), (16.1, True), (0, False)])
+
+    def test_streak_over_midnight(self):
+        self.fast((4, 9), (4, 23.9))           # one just before midnight, the next just after
+        self.fast((3, 9.5), (2, 0.5))
+        self.fast((2, 9), (2, 23.9))
+        self.fast((1, 9), (1, 23))
+        self.assertEqual(self.client.get("/api/fasting/").json()["streak"], 4)
+
+    def test_history(self):
+        self.assertEqual(self.client.get("/api/fasting/history/").json()["fasts"], [])
+        self.fast((3, 20), (2, 12), 16)
+        self.fast((2, 20), (1, 12), 18)
+        Fast.objects.create(user=User.objects.create_user("other"), start=self.now - timedelta(hours=20), end=self.now)
+        Fast.objects.create(user=self.user, start=self.now - timedelta(minutes=5))
+        data = self.client.get("/api/fasting/history/").json()
+        self.assertEqual((data["count"], data["average"], data["longest"], data["streak"], len(data["days"])), (2, 16, 16, 2, 30))
+        self.assertEqual([(bool(f["end"]), f["goal"], f["reached"]) for f in data["fasts"]], [(False, 14, False), (True, 18, False), (True, 16, True)])
+        self.assertEqual(data["days"][-3:-1], [16, 16])
 
     def test_private_and_not_for_everyone(self):
         theirs = Fast.objects.create(user=User.objects.create_user("other"), start=self.now - timedelta(hours=20), end=self.now)

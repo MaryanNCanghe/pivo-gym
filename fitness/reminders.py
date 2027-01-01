@@ -190,9 +190,16 @@ def send_due(request):
     return JsonResponse({"sent": _push_all(messages)})
 
 
+def _waiting(r):
+    """Its time came in the last half hour and the user hasn't tapped Done. Not for one saved after its time."""
+    now = _local_now(r)
+    saved_late = r.last_sent == now.date() and not r.rings
+    return r.enabled and r.done_on != now.date() and not saved_late and _is_due(r, now)
+
+
 def _as_json(r):
     return {"id": r.pk, "kind": r.kind, "name": r.name, "time": r.time.strftime("%H:%M"),
-            "days": r.days, "sound": r.sound, "enabled": r.enabled}
+            "days": r.days, "sound": r.sound, "enabled": r.enabled, "waiting": _waiting(r)}
 
 
 @login_required
@@ -244,6 +251,7 @@ def today(request):
 @require_POST
 def save_reminder(request):
     """Create a reminder, or change the given fields of an existing one."""
+    global _quiet_until
     try:
         data = json.loads(request.body)
         if data.get("id"):
@@ -279,6 +287,7 @@ def save_reminder(request):
         reminder.last_sent = reminder.last_listed = now.date() if now.time() > reminder.time else None
         reminder.rings, reminder.done_on = 0, None
     reminder.save()
+    _quiet_until = None   # it may be due before the next planned look
     return JsonResponse(_as_json(reminder))
 
 

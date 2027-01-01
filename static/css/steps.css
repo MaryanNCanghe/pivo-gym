@@ -32,3 +32,8 @@ main > .section:has(> .steps-page) { background: none; border: 0; box-shadow: no
 .steps-auto { margin-top: 1rem; font-size: .92rem; }
 .steps-auto summary { cursor: pointer; font-weight: 700; color: var(--olive); }
 .steps-auto ol { margin: .75rem 0 0; padding-left: 1.25rem; text-align: left; }
+
+.steps-auto { scroll-margin-top: 1rem; }
+.steps-auto ol { display: grid; gap: .7rem; margin: .8rem 0; padding-left: 1.2rem; }
+.steps-auto li { color: var(--pebble); font-size: .92rem; line-height: 1.5; }
+.steps-auto li button { margin-top: .4rem; }

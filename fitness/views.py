@@ -652,7 +652,8 @@ def steps_now(request):
     now = steps_context(request.user)
     synced = health_sync.page_context(request)["steps_synced"]
     return JsonResponse({"steps": now["steps_today"], "active": now["kcal_active"],
-                         "synced": date_format(timezone.localtime(synced), "j M, H:i") if synced else ""})
+                         "synced": date_format(timezone.localtime(synced), "j M, H:i") if synced else "",
+                         "minutes_ago": int((timezone.now() - synced).total_seconds() // 60) if synced else None})
 
 @login_required
 @require_POST
@@ -1100,7 +1101,7 @@ self.addEventListener('push', e => {
   const d = e.data.json();
   e.waitUntil(self.registration.showNotification(d.title, {
     body: d.body, tag: d.tag, icon: '/static/images/icon-192.png', data: d.url,
-    requireInteraction: true, renotify: true, vibrate: [300, 150, 300, 150, 300],
+    requireInteraction: true, renotify: true, silent: false, vibrate: [300, 150, 300, 150, 300],
   }));
 });
 

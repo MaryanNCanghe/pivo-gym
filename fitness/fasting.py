@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET, require_POST
 from .models import Fast, Notification
 
 GOALS = (12, 14, 16, 18, 24)       # hours; nothing longer on purpose
+HALF_DAY = timedelta(hours=12)
 SHORTEST = timedelta(hours=1)      # shorter ones are slips of the finger and are not kept
 LONGEST_PLAN = timedelta(hours=max(GOALS))
 OLDEST_START = timedelta(hours=36)
@@ -53,24 +54,36 @@ def _hours(fast):
     return (fast.end - fast.start).total_seconds() / 3600
 
 
+def _days(fasts, now):
+    """{day: its longest fast} and the days with a fast, which make the streak. The goal doesn't matter.
+
+    A fast belongs to the day on which it ended, or passed 12 hours if that came first. So no day is lost when
+    one fast ends just before midnight and the next just after. A running fast counts from 12 hours."""
+    by_day, counted = {}, set()
+    for fast in fasts:
+        end = fast.end or now
+        half = fast.start + HALF_DAY
+        day = timezone.localtime(min(half, end)).date()
+        if fast.end or now >= half:
+            counted.add(day)
+        hours = (end - fast.start).total_seconds() / 3600
+        by_day[day] = max(by_day.get(day, 0), hours)
+    return by_day, counted
+
+
+def _streak(counted, today):
+    """Days in a row, up to today, or to yesterday while today's fast is still to come."""
+    streak, day = 0, today if today in counted else today - timedelta(days=1)
+    while day in counted:
+        streak, day = streak + 1, day - timedelta(days=1)
+    return streak
+
+
 def _state(user):
     now, today = timezone.now(), timezone.localdate()
     running = Fast.objects.filter(user=user, end=None).first()
     done = list(Fast.objects.filter(user=user).exclude(end=None).order_by("-end")[:400])
-
-    by_day = {}   # a fast counts for the day it ended
-    for fast in done:
-        day = timezone.localtime(fast.end).date()
-        best = by_day.get(day)
-        if best is None or _hours(fast) > _hours(best):
-            by_day[day] = fast
-
-    def reached(day):
-        return day in by_day and by_day[day].end >= by_day[day].goal_at
-
-    streak, day = 0, today if reached(today) else today - timedelta(days=1)
-    while reached(day):
-        streak, day = streak + 1, day - timedelta(days=1)
+    by_day, counted = _days(done + [running] * bool(running), now)
 
     week = [today - timedelta(days=n) for n in range(6, -1, -1)]
     last = done[0] if done else None
@@ -82,9 +95,9 @@ def _state(user):
                           "goal": last.goal_hours, "reached": last.end >= last.goal_at},
         # The plan offered next. A whole day is for now and then, so it is never the suggestion.
         "goal": next((f.goal_hours for f in done if f.goal_hours < 24), 14),
-        "week": [{"day": day.strftime("%a"), "hours": round(_hours(by_day[day]), 1) if day in by_day else 0,
-                  "reached": reached(day)} for day in week],
-        "streak": streak,
+        "week": [{"day": day.strftime("%a"), "hours": round(by_day.get(day, 0), 1),
+                  "reached": day in counted} for day in week],
+        "streak": _streak(counted, today),
         "count": len(done),
         "average": round(sum(map(_hours, done)) / len(done), 1) if done else 0,
         "blocked": blocked(user),
@@ -96,6 +109,26 @@ def _state(user):
 @require_GET
 def state(request):
     return JsonResponse(_state(request.user))
+
+
+@login_required
+@require_GET
+def history(request):
+    """For the dashboard: the hours of each of the last 30 days, and the fasts themselves."""
+    now, today = timezone.now(), timezone.localdate()
+    fasts = list(Fast.objects.filter(user=request.user).order_by("-start")[:400])
+    done = [f for f in fasts if f.end]
+    by_day, counted = _days(fasts, now)
+    return JsonResponse({
+        "streak": _streak(counted, today),
+        "count": len(done),
+        "average": round(sum(map(_hours, done)) / len(done), 1) if done else 0,
+        "longest": round(max(map(_hours, done)), 1) if done else 0,
+        "days": [round(by_day.get(today - timedelta(days=ago), 0), 1) for ago in range(29, -1, -1)],
+        "fasts": [{"start": f.start.isoformat(), "end": f.end and f.end.isoformat(),
+                   "goal": round((f.goal_at - f.start).total_seconds() / 3600, 1),
+                   "reached": (f.end or now) >= f.goal_at} for f in fasts[:100]],
+    })
 
 
 @login_required

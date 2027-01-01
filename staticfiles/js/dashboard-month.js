@@ -1,7 +1,8 @@
 document.addEventListener("DOMContentLoaded", () => {
   loadMonth();
   initWeightEdit();
-  document.addEventListener("pivo:refresh", loadMonth);
+  loadFasting();
+  document.addEventListener("pivo:refresh", () => { loadMonth(); loadFasting(); });
 });
 
 const charts = {};
@@ -165,4 +166,55 @@ async function loadMonth() {
   } catch (err) {
     console.error("Chart error:", err);
   }
+}
+
+// ── Fasting ───────────────────────────────────────────────────
+const FEW_FASTS = 5;
+let allFasts = false;
+
+const length = hours => {
+  const minutes = Math.round(hours * 60), h = Math.floor(minutes / 60), m = minutes % 60;
+  return [h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(" ");
+};
+
+async function loadFasting() {
+  const el = id => document.getElementById(id);
+  let data;
+  try {
+    const res = await fetch("/api/fasting/history/", { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    data = await res.json();
+  } catch {
+    if (!el("fastHistory").children.length) el("monthFastingNote").textContent = "Couldn't load your fasts. Please reload the page.";
+    return;
+  }
+  el("monthFasting").textContent = data.fasts.length ? `${data.streak} day streak` : "No fasts yet";
+  el("monthFastingNote").textContent = data.count ? `${plural(data.count, "fast")} done. Average ${length(data.average)}, longest ${length(data.longest)}.`
+    : data.fasts.length ? "Your first fast is running." : "Start one on the home page and it will show here.";
+  el("fastingChartBox").hidden = !data.fasts.length;
+
+  const day = date => date.toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric" });
+  const time = date => date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const make = (tag, text, className = "") => Object.assign(document.createElement(tag), { textContent: text, className });
+  function list() {
+    el("fastHistory").replaceChildren(...data.fasts.slice(0, allFasts ? undefined : FEW_FASTS).map(f => {
+      const start = new Date(f.start), end = f.end ? new Date(f.end) : null;
+      const row = make("li", ""), when = make("div", ""), hours = make("div", "", "hours"), done = icon("check");
+      when.append(make("b", day(end || start)), make("small", `${start.toDateString() === (end || start).toDateString() ? "" : `${start.toLocaleDateString("en", { weekday: "short" })} `}${time(start)} to ${end ? time(end) : "now"}`));
+      hours.append(make("b", end ? length((end - start) / 3600000) : "Running"), make("small", `goal ${length(f.goal)}`));
+      if (f.reached) { done.removeAttribute("aria-hidden"); done.setAttribute("role", "img"); done.setAttribute("aria-label", "Goal reached"); }
+      else done.classList.add("none");
+      row.append(when, hours, done);
+      return row;
+    }));
+    el("fastHistoryAll").hidden = allFasts || data.fasts.length <= FEW_FASTS;
+  }
+  el("fastHistoryAll").onclick = () => { allFasts = true; list(); };
+  list();
+
+  if (typeof Chart === "undefined" || !data.fasts.length) return;
+  const now = new Date();
+  const days = data.days.map((_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29 + i).toLocaleDateString("en", { month: "short", day: "numeric" }));
+  draw("fastingChart", days, { type: "bar", backgroundColor: "#e91e8c", borderRadius: { topLeft: 4, topRight: 4 }, categoryPercentage: 1, barPercentage: .75, data: data.days.map(h => h || null) },
+    { min: 0, suggestedMax: 16, ticks: { stepSize: 8, callback: h => `${h} h` } }, length);
 }

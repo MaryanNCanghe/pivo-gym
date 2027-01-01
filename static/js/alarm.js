@@ -34,8 +34,14 @@ const PivoAlarm = (() => {
     ctx ||= new (window.AudioContext || window.webkitAudioContext)();
     return ctx;
   }
-  // Browsers allow sound only after the page has been touched
-  document.addEventListener("pointerdown", () => audio().resume().catch(() => {}), { once: true });
+  // Browsers allow sound only after a tap. A phone counts it when the finger lifts, and pauses sound again
+  // when the user leaves Pivo, so every tap makes sure
+  document.addEventListener("click", () => { if (audio().state !== "running") ctx.resume().catch(() => {}); }, true);
+
+  /** An alarm is also heard with the iPhone on silent; afterwards other apps' music is left alone. */
+  function aloud(on) {
+    try { if (navigator.audioSession) navigator.audioSession.type = on ? "playback" : "auto"; } catch {}
+  }
 
   function melody({ wave, notes }) {
     const now = audio().currentTime + .05;
@@ -56,11 +62,13 @@ const PivoAlarm = (() => {
     clearInterval(timer);
     timer = null;
     if (song) { song.pause(); URL.revokeObjectURL(song.src); song = null; }
+    aloud(false);
   }
 
   /** Plays until stop(). Resolves to false if the browser wants a tap first. */
   async function play(name) {
     stop();
+    aloud(true);
     if (name === OWN) {
       const saved = await getSong().catch(() => null);
       if (saved) {
@@ -93,6 +101,7 @@ const PivoAlarm = (() => {
       dialog.close();
       jsonPost(`/api/reminders/${reminder.id}/done/`).catch(() => {});   // stops the repeats
     };
+    dialog.onclick = e => { if (!listen.hidden && e.target !== done && e.target !== listen) listen.click(); };   // any tap will do
     dialog.onclose = () => { stop(); dialog.remove(); dialog = null; };
     const symbol = make("div", "", "alarm-icon");
     symbol.append(icon("alarm"));
@@ -116,10 +125,10 @@ const PivoAlarm = (() => {
     const now = new Date();
     const time = now.toTimeString().slice(0, 5);
     const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][now.getDay()];
-    const due = reminders.find(r => r.kind === "medication" && r.enabled && r.time === time && r.days.includes(day)
-      && localStorage.getItem(`pivo_rang_${r.id}`) !== `${localISODate()} ${time}`);
+    const due = reminders.find(r => r.kind === "medication" && r.enabled && (r.waiting || r.time === time && r.days.includes(day))
+      && localStorage.getItem(`pivo_rang_${r.id}`) !== `${localISODate()} ${r.time}`);
     if (!due || dialog) return;
-    localStorage.setItem(`pivo_rang_${due.id}`, `${localISODate()} ${time}`);
+    localStorage.setItem(`pivo_rang_${due.id}`, `${localISODate()} ${due.time}`);
     ring(due);
   }
 
@@ -136,6 +145,8 @@ const PivoAlarm = (() => {
     return data;
   });
   ready.catch(() => {});
+  // Back in Pivo a little after the time: the alarm still rings
+  document.addEventListener("pivo:refresh", () => load().then(check).catch(() => {}));
 
   return { SOUNDS, OWN, play, stop, getSong, setSong, load, ready };
 })();
